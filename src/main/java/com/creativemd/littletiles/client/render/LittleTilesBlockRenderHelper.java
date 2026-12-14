@@ -380,7 +380,6 @@ public class LittleTilesBlockRenderHelper {
                     FaceClipper clipper = (FaceClipper) coverage[i];
                     boxTriangles = LittleTilesFaceCuller.visibleBoxTriangles(cullingContext, cube, clipper);
                 }
-                rendered = true;
                 extraRenderer.clearOverrideBlockTexture();
                 extraRenderer.setRenderBounds(cube.minX, cube.minY, cube.minZ, cube.maxX, cube.maxY, cube.maxZ);
                 extraRenderer.meta = cube.meta;
@@ -388,16 +387,20 @@ public class LittleTilesBlockRenderHelper {
                 extraRenderer.faceClipper = coverage[i];
                 extraRenderer.lockBlockBounds = true;
                 extraRenderer.field_152631_f = true;
+                extraRenderer.renderAllFaces = true;
 
                 try {
-                    extraRenderer.renderBlockAllFaces(cube.block, x, y, z);
+                    // blocks like GT's sheetmetal render in passes where they draw nothing, take their word
+                    rendered |= extraRenderer.renderBlockByRenderType(cube.block, x, y, z);
                 } finally {
+                    extraRenderer.renderAllFaces = false;
                     extraRenderer.field_152631_f = false;
                     extraRenderer.lockBlockBounds = false;
                     extraRenderer.color = ColorUtils.WHITE;
                 }
 
                 if (!boxTriangles.isEmpty()) {
+                    rendered = true;
                     renderTriangles(x, y, z, cube, boxTriangles, fake);
                 }
             }

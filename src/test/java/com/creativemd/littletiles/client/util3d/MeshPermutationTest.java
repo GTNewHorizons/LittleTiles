@@ -615,7 +615,7 @@ public class MeshPermutationTest {
             LittleTileBlock filling = new LittleTileBlock();
             filling.boundingBox = shape.box.copy();
             filling.updateCorner();
-            List<LittleTile> antiTiles = filling.antiTilesAgainst(placed);
+            List<LittleTile> antiTiles = filling.splitByShape(placed);
             check(antiTiles.size() == 1, Message.of("anti tiles: ", antiTiles.size()));
             check(!antiTiles.get(0).collidesWith(placed), "anti tile collides");
         });

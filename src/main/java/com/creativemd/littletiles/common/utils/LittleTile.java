@@ -587,7 +587,7 @@ public abstract class LittleTile {
      * are left out, and so are those that would need more than {@link LittleTileCutoutInfo#MAX_FURTHER_SHAPES}: what
      * they would fill is left empty, as fill does.
      */
-    public List<LittleTile> antiTilesAgainst(LittleTile other) {
+    public List<LittleTile> splitByShape(LittleTile other) {
         List<LittleTile> tiles = new ArrayList<>();
         LittleTileBox box = boundingBox.intersection(other.boundingBox);
         if (box == null || other.cutoutInfo == null) {

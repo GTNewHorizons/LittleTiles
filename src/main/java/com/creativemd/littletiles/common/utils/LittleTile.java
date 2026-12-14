@@ -176,6 +176,31 @@ public abstract class LittleTile {
     }
     // public abstract boolean canBeCombined(LittleTile tile);
 
+    /**
+     * The box of the tile this one and the other combine into, or null if they don't. Tiles cut by the same shape, see
+     * {@link #canBeCombined}, are shrunk to what it keeps of them, so their boxes often don't share a face: they combine
+     * into the box around both if the shape keeps nothing of it outside of them.
+     */
+    public LittleTileBox combinedBox(LittleTile tile) {
+        LittleTileBox box = boundingBox.combineBoxes(tile.boundingBox);
+        if (box != null || cutoutInfo == null) return box;
+
+        LittleTileBox around = new LittleTileBox(
+                Math.min(boundingBox.minX, tile.boundingBox.minX),
+                Math.min(boundingBox.minY, tile.boundingBox.minY),
+                Math.min(boundingBox.minZ, tile.boundingBox.minZ),
+                Math.max(boundingBox.maxX, tile.boundingBox.maxX),
+                Math.max(boundingBox.maxY, tile.boundingBox.maxY),
+                Math.max(boundingBox.maxZ, tile.boundingBox.maxZ));
+        for (LittleTileBox rest : around.splitByBox(boundingBox)) {
+            for (LittleTileBox outside : rest.splitByBox(tile.boundingBox)) {
+                LittleTileCutoutInfo cutout = movedTo(cutoutInfo, boundingBox, outside);
+                if (Mesh3dUtil.classifyTile(outside, cutout) != Mesh3dUtil.TileCoverage.EMPTY) return null;
+            }
+        }
+        return around;
+    }
+
     public void combineTiles(LittleTile tile) {
         if (isLoaded()) {
             structure.getTiles().remove(tile);

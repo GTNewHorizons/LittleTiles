@@ -165,8 +165,13 @@ public abstract class LittleTile {
         if (isStructureBlock != tile.isStructureBlock) return false;
         if (disableCollision != tile.disableCollision) return false;
         if (disableConnection != tile.disableConnection) return false;
-        // Combining only joins the boxes, which would drop or stretch a shape
-        if (cutoutInfo != null || tile.cutoutInfo != null) return false;
+        // Combining only joins the boxes, so both have to be cut by the very same shape in the very same place
+        if (cutoutInfo != null || tile.cutoutInfo != null) {
+            if (cutoutInfo == null || tile.cutoutInfo == null || boundingBox == null || tile.boundingBox == null)
+                return false;
+            if (!LittleTileCutoutInfo.sameCutout(movedTo(cutoutInfo, boundingBox, tile.boundingBox), tile.cutoutInfo))
+                return false;
+        }
         return !isStructureBlock || structure == tile.structure;
     }
     // public abstract boolean canBeCombined(LittleTile tile);
@@ -671,7 +676,7 @@ public abstract class LittleTile {
     }
 
     /** A copy of the cutout of a tile in box {@code from}, positioned for a tile in box {@code to}. */
-    private static LittleTileCutoutInfo movedTo(LittleTileCutoutInfo cutout, LittleTileBox from, LittleTileBox to) {
+    public static LittleTileCutoutInfo movedTo(LittleTileCutoutInfo cutout, LittleTileBox from, LittleTileBox to) {
         LittleTileCutoutInfo moved = new LittleTileCutoutInfo(cutout);
         moved.pos.x += from.minX - to.minX;
         moved.pos.y += from.minY - to.minY;

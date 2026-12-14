@@ -268,7 +268,7 @@ public final class PlacementHelper {
      * removes, but only in tiles: it cannot cut into a regular block.
      */
     public static boolean insetsHit(EntityPlayer player, LittleTilePlaceMode placeMode, MovingObjectPosition hit) {
-        return placeMode == LittleTilePlaceMode.STENCIL && hit != null
+        return placeMode.onlyChangesTiles() && hit != null
                 && hit.typeOfHit == MovingObjectType.BLOCK
                 && canBePlacedInsideBlock(player, hit.blockX, hit.blockY, hit.blockZ);
     }

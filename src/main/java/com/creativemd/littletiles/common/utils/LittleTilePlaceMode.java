@@ -33,6 +33,11 @@ public enum LittleTilePlaceMode {
         return this != FILL && this != ANTI_FILL;
     }
 
+    /** Stencil only changes tiles already there, it never places into free space. */
+    public boolean onlyChangesTiles() {
+        return this == STENCIL;
+    }
+
     public static LittleTilePlaceMode fromOrdinal(int ordinal) {
         LittleTilePlaceMode[] values = values();
         if (ordinal < 0 || ordinal >= values.length) {

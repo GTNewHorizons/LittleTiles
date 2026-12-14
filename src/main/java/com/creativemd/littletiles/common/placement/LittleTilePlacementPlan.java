@@ -104,7 +104,7 @@ public class LittleTilePlacementPlan extends BasePlan {
 
             // STENCIL only removes overlapping tiles, so it needs an existing TE — otherwise we'd stamp
             // an empty BlockTile onto air. Skip the coord rather than rejecting the whole plan.
-            if (placeMode == LittleTilePlaceMode.STENCIL && tile == null) continue;
+            if (placeMode.onlyChangesTiles() && tile == null) continue;
 
             if (!canHoldTiles(block, tile)) {
                 if (partial) continue;

@@ -161,7 +161,7 @@ public class PreviewTile {
         }
 
         if (teLT.isSpaceForLittleTile(box.copy(), cutoutInfoCurrent)) {
-            if (placeMode == LittleTilePlaceMode.STENCIL) {
+            if (placeMode.onlyChangesTiles()) {
                 return null;
             }
             LT.place();

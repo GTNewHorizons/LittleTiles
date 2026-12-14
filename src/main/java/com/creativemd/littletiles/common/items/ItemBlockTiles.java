@@ -274,7 +274,7 @@ public class ItemBlockTiles extends ItemBlock
         }
 
         // Stencil places nothing, so there is no structure, only its shape to cut out
-        if (placeMode == LittleTilePlaceMode.STENCIL) structure = null;
+        if (placeMode.onlyChangesTiles()) structure = null;
         if (structure != null) {
             // Placed from a recipe, the structure still drops as the multi tiles item it used to be crafted into.
             structure.dropStack = isRecipe ? new ItemStack(LittleTiles.multiTiles) : stack.copy();

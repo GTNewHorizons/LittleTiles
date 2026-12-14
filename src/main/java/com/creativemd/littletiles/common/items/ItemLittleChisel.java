@@ -300,7 +300,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
         shapePicker.setSelectedIndex(shape);
         shapePicker.lockTo(
                 LittleTileShapeMode.BOX.ordinal(),
-                () -> handler.getPlaceMode() == LittleTilePlaceMode.ANTI_FILL);
+                () -> handler.getPlaceMode().placesOnlyBoxes());
 
         return shapePicker;
     }

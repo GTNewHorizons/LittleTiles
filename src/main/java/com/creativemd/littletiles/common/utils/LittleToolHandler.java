@@ -93,7 +93,7 @@ public class LittleToolHandler {
 
     /** The shape to place. {@link LittleTilePlaceMode#ANTI_FILL} only places boxes, whatever shape is selected. */
     public LittleTileShapeMode getShape() {
-        if (getPlaceMode() == LittleTilePlaceMode.ANTI_FILL) {
+        if (getPlaceMode().placesOnlyBoxes()) {
             return LittleTileShapeMode.BOX;
         }
         return getSelectedShape();

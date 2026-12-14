@@ -298,9 +298,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
 
         int shape = handler.getSelectedShape().ordinal();
         shapePicker.setSelectedIndex(shape);
-        shapePicker.lockTo(
-                LittleTileShapeMode.BOX.ordinal(),
-                () -> handler.getPlaceMode().placesOnlyBoxes());
+        shapePicker.lockTo(LittleTileShapeMode.BOX.ordinal(), () -> handler.getPlaceMode().placesOnlyBoxes());
 
         return shapePicker;
     }
@@ -324,7 +322,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
         placeModePicker.setSelectedIndex(placeMode);
 
         flow.child(placeModePicker);
-        flow.child(placeModeInfoKey.asWidget().marginLeft(WIDGET_MARGIN));
+        flow.child(placeModeInfoKey.asWidget().marginLeft(WIDGET_MARGIN).width(115));
 
         return flow;
     }

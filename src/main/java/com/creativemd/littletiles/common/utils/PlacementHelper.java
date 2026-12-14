@@ -264,8 +264,8 @@ public final class PlacementHelper {
 
     /**
      * Whether {@code placeMode} takes the cell behind the face looked at, see
-     * {@link LittleTileBlockPos#fromMovingObjectPosition(MovingObjectPosition, int, boolean)}. Stencil does, as it
-     * removes, but only in tiles: it cannot cut into a regular block.
+     * {@link LittleTileBlockPos#fromMovingObjectPosition(MovingObjectPosition, int, boolean)}. Stencil and replace do,
+     * as they change what is there, but only in tiles: they cannot cut into a regular block.
      */
     public static boolean insetsHit(EntityPlayer player, LittleTilePlaceMode placeMode, MovingObjectPosition hit) {
         return placeMode.onlyChangesTiles() && hit != null

@@ -91,7 +91,7 @@ public class LittleToolHandler {
         tag.setByte("grid", (byte) grid);
     }
 
-    /** The shape to place. {@link LittleTilePlaceMode#ANTI_FILL} only places boxes, whatever shape is selected. */
+    /** The shape to place, a box in the modes which {@link LittleTilePlaceMode#placesOnlyBoxes only place boxes}. */
     public LittleTileShapeMode getShape() {
         if (getPlaceMode().placesOnlyBoxes()) {
             return LittleTileShapeMode.BOX;

@@ -12,7 +12,12 @@ public enum LittleTilePlaceMode {
      * Like {@link #FILL}, but where the selection runs into an existing shape it fills against that shape with its anti
      * mesh, instead of leaving the shape's whole box empty.
      */
-    ANTI_FILL("key.littletiles.mode_anti_fill");
+    ANTI_FILL("key.littletiles.mode_anti_fill"),
+    /**
+     * Like {@link #STENCIL}, but what it removes is filled with the placed block again, so the tiles keep their shape
+     * and only their block changes.
+     */
+    REPLACE("key.littletiles.mode_replace");
 
     private final String name;
 
@@ -33,14 +38,19 @@ public enum LittleTilePlaceMode {
         return this != FILL && this != ANTI_FILL;
     }
 
-    /** Anti fill only places boxes, whatever shape the chisel has selected. */
+    /** Anti fill and replace only place boxes, whatever shape the chisel has selected. */
     public boolean placesOnlyBoxes() {
-        return this == ANTI_FILL;
+        return this == ANTI_FILL || this == REPLACE;
     }
 
-    /** Stencil only changes tiles already there, it never places into free space. */
+    /** Replace is only for the chisel, the tiles sharing {@link PlacementSetting} can't select it. */
+    public boolean isChiselOnly() {
+        return this == REPLACE;
+    }
+
+    /** Stencil and replace only change tiles already there, they never place into free space. */
     public boolean onlyChangesTiles() {
-        return this == STENCIL;
+        return this == STENCIL || this == REPLACE;
     }
 
     public static LittleTilePlaceMode fromOrdinal(int ordinal) {

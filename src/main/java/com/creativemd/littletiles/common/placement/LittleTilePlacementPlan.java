@@ -102,7 +102,7 @@ public class LittleTilePlacementPlan extends BasePlan {
             TileEntityLittleTiles tile = getTileEntity(world, coord);
             Block block = world.getBlock(coord.posX, coord.posY, coord.posZ);
 
-            // STENCIL only removes overlapping tiles, so it needs an existing TE — otherwise we'd stamp
+            // STENCIL and REPLACE only change overlapping tiles, so they need an existing TE — otherwise we'd stamp
             // an empty BlockTile onto air. Skip the coord rather than rejecting the whole plan.
             if (placeMode.onlyChangesTiles() && tile == null) continue;
 

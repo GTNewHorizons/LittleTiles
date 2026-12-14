@@ -621,7 +621,7 @@ public abstract class LittleTile {
                 outside.inverted = !outside.inverted;
                 conditions.add(outside);
             }
-            addAntiTile(tiles, box, conditions);
+            addCutCopy(tiles, box, conditions);
             // Keeping nothing, it leaves all the rest free already
             if (kept == Mesh3dUtil.TileCoverage.EMPTY) {
                 break;
@@ -631,8 +631,35 @@ public abstract class LittleTile {
         return tiles;
     }
 
+    /**
+     * A copy of this tile in the box both tiles share, cut to the other tile's shape. This tile's own shape is left
+     * out, so it is meant for boxes. Empty if the other tile keeps none of the shared box.
+     */
+    public List<LittleTile> cutTo(LittleTile other) {
+        List<LittleTile> tiles = new ArrayList<>();
+        LittleTileBox box = boundingBox.intersection(other.boundingBox);
+        if (box == null) {
+            return tiles;
+        }
+
+        List<LittleTileCutoutInfo> conditions = new ArrayList<>();
+        if (other.cutoutInfo != null) {
+            for (LittleTileCutoutInfo condition : movedTo(other.cutoutInfo, other.boundingBox, box).conditions()) {
+                Mesh3dUtil.TileCoverage kept = Mesh3dUtil.classifyTile(box, condition);
+                if (kept == Mesh3dUtil.TileCoverage.EMPTY) {
+                    return tiles;
+                }
+                if (kept == Mesh3dUtil.TileCoverage.PARTIAL) {
+                    conditions.add(condition);
+                }
+            }
+        }
+        addCutCopy(tiles, box, conditions);
+        return tiles;
+    }
+
     /** Adds a copy of this tile in the box, cut to what all the conditions keep, unless that is nothing. */
-    private void addAntiTile(List<LittleTile> tiles, LittleTileBox box, List<LittleTileCutoutInfo> conditions) {
+    private void addCutCopy(List<LittleTile> tiles, LittleTileBox box, List<LittleTileCutoutInfo> conditions) {
         List<LittleTileCutoutInfo> distinct = new ArrayList<>(conditions.size());
         for (LittleTileCutoutInfo condition : conditions) {
             LittleTileCutoutInfo same = null;

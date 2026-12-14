@@ -145,6 +145,35 @@ public class PreviewTile {
         return newTiles;
     }
 
+    /**
+     * Gives the tiles the new tile overlaps its block, keeping their shape: each keeps what lies outside the new tile's
+     * box, and what lies inside becomes the new tile, cut to that tile's shape. Free space stays empty and structures
+     * are left alone. The new tile is always a box, see {@link LittleTilePlaceMode#placesOnlyBoxes}.
+     */
+    private List<LittleTile> placeTileModeReplace(LittleTile tileNew, EntityPlayer player, ItemStack stack) {
+        List<LittleTile> overlapping = new ArrayList<>();
+        for (LittleTile t : tileNew.te.getTiles()) {
+            if (!t.isStructureBlock && t.collidesWith(tileNew)) {
+                overlapping.add(t);
+            }
+        }
+
+        List<LittleTile> newTiles = new ArrayList<>();
+        for (LittleTile t : overlapping) {
+            List<LittleTile> inside = tileNew.cutTo(t);
+            if (inside.isEmpty()) continue;
+            newTiles.addAll(t.splitByTile(tileNew));
+            newTiles.addAll(inside);
+            t.destroy(false);
+        }
+
+        for (LittleTile tile : newTiles) {
+            tile.place();
+            tile.onPlaced(player, stack);
+        }
+        return newTiles;
+    }
+
     public List<LittleTile> placeTile(EntityPlayer player, ItemStack stack, TileEntityLittleTiles teLT,
             LittleStructure structure, LittleTilePlaceMode placeMode, LittleTileCutoutInfo cutoutInfoCurrent) {
         LittleTile LT = preview.getLittleTile(teLT);
@@ -177,6 +206,8 @@ public class PreviewTile {
             return placeTileModeOverwrite(LT, player, stack, true);
         } else if (placeMode == LittleTilePlaceMode.STENCIL) {
             return placeTileModeOverwrite(LT, player, stack, false);
+        } else if (placeMode == LittleTilePlaceMode.REPLACE) {
+            return placeTileModeReplace(LT, player, stack);
         }
         return null;
     }

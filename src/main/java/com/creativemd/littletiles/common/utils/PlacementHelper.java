@@ -273,6 +273,28 @@ public final class PlacementHelper {
                 && canBePlacedInsideBlock(player, hit.blockX, hit.blockY, hit.blockZ);
     }
 
+    /** The tile the player looks at, null if the hit is not on tiles. */
+    public static LittleTile getAimedTile(EntityPlayer player, MovingObjectPosition hit) {
+        if (hit == null || hit.typeOfHit != MovingObjectType.BLOCK) return null;
+        TileEntity tileEntity = player.worldObj.getTileEntity(hit.blockX, hit.blockY, hit.blockZ);
+        return tileEntity instanceof TileEntityLittleTiles tiles ? tiles.getHitTile(player) : null;
+    }
+
+    /**
+     * Where the chisel places a copy of {@code tile}: the min corner of its box, see {@link #getTilesBox}. The chisel
+     * doesn't use the side.
+     */
+    public static LittleTileBlockPos getTileAnchor(LittleTile tile) {
+        return new LittleTileBlockPos(
+                tile.te.xCoord,
+                tile.te.yCoord,
+                tile.te.zCoord,
+                tile.boundingBox.minX,
+                tile.boundingBox.minY,
+                tile.boundingBox.minZ,
+                ForgeDirection.UNKNOWN);
+    }
+
     public static boolean canBePlacedInsideBlock(EntityPlayer player, int x, int y, int z) {
         TileEntity tileEntity = player.worldObj.getTileEntity(x, y, z);
         return tileEntity instanceof TileEntityLittleTiles;

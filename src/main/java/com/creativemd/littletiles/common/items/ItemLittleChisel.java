@@ -51,6 +51,7 @@ import com.creativemd.littletiles.common.utils.LittleTilePlaceMode;
 import com.creativemd.littletiles.common.utils.LittleTilePreview;
 import com.creativemd.littletiles.common.utils.LittleTileShapeMode;
 import com.creativemd.littletiles.common.utils.LittleToolHandler;
+import com.creativemd.littletiles.common.utils.PlacementHelper;
 import com.creativemd.littletiles.common.utils.small.LittleTileSize;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -125,7 +126,22 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
             size = new LittleTileSize(sizeX, sizeY, sizeZ);
         } else {
             int align = handler.getGrid();
-            if (handler.isDeformedBoxShape() && LittleDeformedBoxHelper.isEditing()) {
+            if (handler.isTileShape()) {
+                // A copy of the tile looked at, placed at its own box, see PlacementHelper#getTileAnchor
+                Minecraft mc = Minecraft.getMinecraft();
+                LittleTile aimed = PlacementHelper.getAimedTile(mc.thePlayer, mc.objectMouseOver);
+                if (aimed == null) {
+                    return null;
+                }
+                size = aimed.boundingBox.getSize();
+                nbt.setBoolean("fromChiselPosX", false);
+                nbt.setBoolean("fromChiselPosY", false);
+                nbt.setBoolean("fromChiselPosZ", false);
+                nbt.setInteger("fromChiselAlign", 1);
+                if (aimed.getCutoutInfo() != null) {
+                    aimed.getCutoutInfo().writeToNBT(nbt);
+                }
+            } else if (handler.isDeformedBoxShape() && LittleDeformedBoxHelper.isEditing()) {
                 // The box is fully described by its corners at this point, so unlike every other shape it needs no
                 // hit to preview - it stays on screen even while the player looks at nothing.
                 size = buildDeformedBoxPreview(nbt);
@@ -298,7 +314,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
 
         int shape = handler.getSelectedShape().ordinal();
         shapePicker.setSelectedIndex(shape);
-        shapePicker.lockTo(LittleTileShapeMode.BOX.ordinal(), () -> handler.getPlaceMode().placesOnlyBoxes());
+        shapePicker.allowIf(mode -> handler.getPlaceMode().allows(mode), LittleTileShapeMode.BOX.ordinal());
 
         return shapePicker;
     }

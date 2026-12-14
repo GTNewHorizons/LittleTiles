@@ -91,12 +91,10 @@ public class LittleToolHandler {
         tag.setByte("grid", (byte) grid);
     }
 
-    /** The shape to place, a box in the modes which {@link LittleTilePlaceMode#placesOnlyBoxes only place boxes}. */
+    /** The shape to place, a box where the place mode {@link LittleTilePlaceMode#allows doesn't allow} the selected. */
     public LittleTileShapeMode getShape() {
-        if (getPlaceMode().placesOnlyBoxes()) {
-            return LittleTileShapeMode.BOX;
-        }
-        return getSelectedShape();
+        LittleTileShapeMode shape = getSelectedShape();
+        return getPlaceMode().allows(shape) ? shape : LittleTileShapeMode.BOX;
     }
 
     /** The shape selected in the gui, kept while a place mode overrides it. */
@@ -119,6 +117,10 @@ public class LittleToolHandler {
 
     public boolean isDeformedBoxShape() {
         return getShape() == LittleTileShapeMode.DEFORMED_BOX;
+    }
+
+    public boolean isTileShape() {
+        return getShape() == LittleTileShapeMode.TILE;
     }
 
     public void setShape(int shape) {

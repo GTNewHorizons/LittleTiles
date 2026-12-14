@@ -43,6 +43,15 @@ public enum LittleTilePlaceMode {
         return this == ANTI_FILL || this == REPLACE;
     }
 
+    /**
+     * Whether the chisel can use {@code shape} in this mode. Selecting tiles only makes sense where existing tiles are
+     * changed, and the modes which only place boxes allow nothing else.
+     */
+    public boolean allows(LittleTileShapeMode shape) {
+        if (shape.selectsTiles()) return onlyChangesTiles();
+        return !placesOnlyBoxes() || shape == LittleTileShapeMode.BOX;
+    }
+
     /** Replace is only for the chisel, the tiles sharing {@link PlacementSetting} can't select it. */
     public boolean isChiselOnly() {
         return this == REPLACE;

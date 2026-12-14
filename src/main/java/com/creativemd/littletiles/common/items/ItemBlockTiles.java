@@ -39,6 +39,7 @@ import com.creativemd.littletiles.common.placement.LittleTilePlacementPlan;
 import com.creativemd.littletiles.common.placement.LittleTilePlacementPlanResult;
 import com.creativemd.littletiles.common.placement.LittleTilesPlacementHistory;
 import com.creativemd.littletiles.common.structure.LittleStructure;
+import com.creativemd.littletiles.common.utils.LittleTile;
 import com.creativemd.littletiles.common.utils.LittleTileBlockPos;
 import com.creativemd.littletiles.common.utils.LittleTilePlaceMode;
 import com.creativemd.littletiles.common.utils.LittleTilePreview;
@@ -89,7 +90,11 @@ public class ItemBlockTiles extends ItemBlock
     }
 
     private boolean needsTwoHits(ItemStack stack) {
-        return stack.getItem() == LittleTiles.chisel;
+        return stack.getItem() == LittleTiles.chisel && !isTileShape(stack);
+    }
+
+    private boolean isTileShape(ItemStack stack) {
+        return stack.getItem() == LittleTiles.chisel && new LittleToolHandler(stack).isTileShape();
     }
 
     private boolean isDeformedBoxShape(ItemStack stack) {
@@ -125,8 +130,20 @@ public class ItemBlockTiles extends ItemBlock
         LittleTileBlockPos pos = clickedPos;
 
         if (PreviewRenderer.markedHit != null) pos = PreviewRenderer.markedHit;
+        // The shift handlers would move the copy of the tile away from it, see PlacementHelper#getPreviewTiles
+        boolean customPlacement = PreviewRenderer.markedHit != null;
 
-        if (isDeformedBoxShape(stack)) {
+        if (isTileShape(stack)) {
+            // One click places a copy of the tile looked at over it, which is what changes it
+            LittleTile aimed = PlacementHelper.getAimedTile(player, moving);
+            if (aimed == null) return false;
+            ILittleTile littleTile = (ILittleTile) stack.getItem();
+            NBTTagCompound tag = (NBTTagCompound) littleTile.getLittlePreview(stack).get(0).nbt.copy();
+            stack = new ItemStack(Item.getItemFromBlock(LittleTiles.blockTile));
+            stack.stackTagCompound = tag;
+            pos = PlacementHelper.getTileAnchor(aimed);
+            customPlacement = true;
+        } else if (isDeformedBoxShape(stack)) {
             // Two clicks to close the initial axis-aligned box, and a third to place it.
             if (!LittleDeformedBoxHelper.isEditing()) {
                 if (PreviewRenderer.firstHit == null) {
@@ -190,10 +207,10 @@ public class ItemBlockTiles extends ItemBlock
                 // else, like a big recipe, would not even fit into a packet.
                 ItemStack held = player.getHeldItem();
                 ItemStack sent = held != null && held.getItem() == LittleTiles.chisel ? stack : null;
-                PacketHandler.sendPacketToServer(new LittlePlacePacket(sent, pos, PreviewRenderer.markedHit != null));
+                PacketHandler.sendPacketToServer(new LittlePlacePacket(sent, pos, customPlacement));
             }
 
-            boolean placed = placeBlockAt(player, stack, world, pos, PreviewRenderer.markedHit != null, placeMode);
+            boolean placed = placeBlockAt(player, stack, world, pos, customPlacement, placeMode);
 
             if (placed && placingDeformedBox) {
                 LittleDeformedBoxHelper.reset();

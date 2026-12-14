@@ -51,7 +51,6 @@ import com.creativemd.littletiles.common.utils.LittleTilePlaceMode;
 import com.creativemd.littletiles.common.utils.LittleTilePreview;
 import com.creativemd.littletiles.common.utils.LittleTileShapeMode;
 import com.creativemd.littletiles.common.utils.LittleToolHandler;
-import com.creativemd.littletiles.common.utils.PlacementHelper;
 import com.creativemd.littletiles.common.utils.small.LittleTileSize;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -128,8 +127,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
             int align = handler.getGrid();
             if (handler.isTileShape()) {
                 // A copy of the tile looked at, placed at its own box, see PlacementHelper#getTileAnchor
-                Minecraft mc = Minecraft.getMinecraft();
-                LittleTile aimed = PlacementHelper.getAimedTile(mc.thePlayer, mc.objectMouseOver);
+                LittleTile aimed = PreviewRenderer.getAimedTile();
                 if (aimed == null) {
                     return null;
                 }

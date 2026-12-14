@@ -135,7 +135,7 @@ public class ItemBlockTiles extends ItemBlock
 
         if (isTileShape(stack)) {
             // One click places a copy of the tile looked at over it, which is what changes it
-            LittleTile aimed = PlacementHelper.getAimedTile(player, moving);
+            LittleTile aimed = PreviewRenderer.getAimedTile();
             if (aimed == null) return false;
             ILittleTile littleTile = (ILittleTile) stack.getItem();
             NBTTagCompound tag = (NBTTagCompound) littleTile.getLittlePreview(stack).get(0).nbt.copy();

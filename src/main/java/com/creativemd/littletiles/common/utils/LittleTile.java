@@ -178,10 +178,10 @@ public abstract class LittleTile {
 
     /**
      * The box of the tile this one and the other combine into, or null if they don't. Tiles cut by the same shape, see
-     * {@link #canBeCombined}, are shrunk to what it keeps of them, so their boxes often don't share a face: they combine
-     * into the box around both if the shape keeps nothing of it outside of them. A plain box tile combines with a tile
-     * cut by a shape if the shape fills it completely, as it looks the same cut by it then, like a box placed into a
-     * hole cut into a slope. The combined tile is cut by the shape of whichever of both has one.
+     * {@link #canBeCombined}, are shrunk to what it keeps of them, so their boxes often don't share a face: they
+     * combine into the box around both if the shape keeps nothing of it outside of them. A plain box tile combines with
+     * a tile cut by a shape if the shape fills it completely, as it looks the same cut by it then, like a box placed
+     * into a hole cut into a slope. The combined tile is cut by the shape of whichever of both has one.
      */
     public LittleTileBox combinedBox(LittleTile tile) {
         LittleTile shaped = cutoutInfo != null ? this : tile;

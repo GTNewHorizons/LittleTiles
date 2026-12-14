@@ -580,12 +580,13 @@ public abstract class LittleTile {
     }
 
     /**
-     * Copies of this tile filling what it covers of the box both tiles share, less what the other tile covers there.
-     * The other tile is what all of its {@link LittleTileCutoutInfo#conditions} keep, so it leaves free, for each of
-     * them in turn, what that one doesn't keep but those before it do: one copy each, cut to that as well. Conditions
-     * keeping all of the box or none of it are left out, and so is each one a copy already has. Copies keeping nothing
-     * are left out, and so are those that would need more than {@link LittleTileCutoutInfo#MAX_FURTHER_SHAPES}: what
-     * they would fill is left empty, as fill does.
+     * The parts of this tile inside the box both tiles share that the other tile's shape leaves free. This is the
+     * counterpart of {@link #splitByTile}, which gives the parts outside that box. A plain box covers all of it, so
+     * against one there are none.
+     * <p>
+     * The other tile's shape can be made of several {@link LittleTileCutoutInfo#conditions}, and it only covers what
+     * all of them keep. So there is one copy for the space outside the first condition, one for the space inside the
+     * first but outside the second, and so on.
      */
     public List<LittleTile> splitByShape(LittleTile other) {
         List<LittleTile> tiles = new ArrayList<>();

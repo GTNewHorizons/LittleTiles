@@ -488,10 +488,11 @@ public class TileEntityLittleTiles extends TileEntity {
                             && tiles.get(j).canBeCombined(tiles.get(i))) {
                         LittleTileBox box = tiles.get(i).combinedBox(tiles.get(j));
                         if (box != null) {
-                            // Both are cut by the same shape, see canBeCombined, which the joined box keeps
-                            LittleTileCutoutInfo cutout = tiles.get(i).getCutoutInfo();
+                            // The shape both are cut by, or a plain box is filled by, see combinedBox
+                            LittleTile shaped = tiles.get(i).getCutoutInfo() != null ? tiles.get(i) : tiles.get(j);
+                            LittleTileCutoutInfo cutout = shaped.getCutoutInfo();
                             if (cutout != null)
-                                tiles.get(i).setCutoutInfo(LittleTile.movedTo(cutout, tiles.get(i).boundingBox, box));
+                                tiles.get(i).setCutoutInfo(LittleTile.movedTo(cutout, shaped.boundingBox, box));
                             tiles.get(i).boundingBox = box;
                             tiles.get(i).combineTiles(tiles.get(j));
                             tiles.get(i).updateCorner();

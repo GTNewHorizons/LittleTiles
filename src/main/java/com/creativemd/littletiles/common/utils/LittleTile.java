@@ -165,10 +165,10 @@ public abstract class LittleTile {
         if (isStructureBlock != tile.isStructureBlock) return false;
         if (disableCollision != tile.disableCollision) return false;
         if (disableConnection != tile.disableConnection) return false;
-        // Combining only joins the boxes, so both have to be cut by the very same shape in the very same place
-        if (cutoutInfo != null || tile.cutoutInfo != null) {
-            if (cutoutInfo == null || tile.cutoutInfo == null || boundingBox == null || tile.boundingBox == null)
-                return false;
+        // Combining only joins the boxes, so both have to be cut by the very same shape in the very same place, or one
+        // be a plain box, see combinedBox
+        if (cutoutInfo != null && tile.cutoutInfo != null) {
+            if (boundingBox == null || tile.boundingBox == null) return false;
             if (!LittleTileCutoutInfo.sameCutout(movedTo(cutoutInfo, boundingBox, tile.boundingBox), tile.cutoutInfo))
                 return false;
         }
@@ -179,11 +179,21 @@ public abstract class LittleTile {
     /**
      * The box of the tile this one and the other combine into, or null if they don't. Tiles cut by the same shape, see
      * {@link #canBeCombined}, are shrunk to what it keeps of them, so their boxes often don't share a face: they combine
-     * into the box around both if the shape keeps nothing of it outside of them.
+     * into the box around both if the shape keeps nothing of it outside of them. A plain box tile combines with a tile
+     * cut by a shape if the shape fills it completely, as it looks the same cut by it then, like a box placed into a
+     * hole cut into a slope. The combined tile is cut by the shape of whichever of both has one.
      */
     public LittleTileBox combinedBox(LittleTile tile) {
+        LittleTile shaped = cutoutInfo != null ? this : tile;
+        LittleTileCutoutInfo shape = shaped.cutoutInfo;
+        if (shape != null && (cutoutInfo == null || tile.cutoutInfo == null)) {
+            LittleTileBox plainBox = shaped == this ? tile.boundingBox : boundingBox;
+            LittleTileCutoutInfo cutout = movedTo(shape, shaped.boundingBox, plainBox);
+            if (Mesh3dUtil.classifyTile(plainBox, cutout) != Mesh3dUtil.TileCoverage.FULL) return null;
+        }
+
         LittleTileBox box = boundingBox.combineBoxes(tile.boundingBox);
-        if (box != null || cutoutInfo == null) return box;
+        if (box != null || shape == null) return box;
 
         LittleTileBox around = new LittleTileBox(
                 Math.min(boundingBox.minX, tile.boundingBox.minX),
@@ -194,7 +204,7 @@ public abstract class LittleTile {
                 Math.max(boundingBox.maxZ, tile.boundingBox.maxZ));
         for (LittleTileBox rest : around.splitByBox(boundingBox)) {
             for (LittleTileBox outside : rest.splitByBox(tile.boundingBox)) {
-                LittleTileCutoutInfo cutout = movedTo(cutoutInfo, boundingBox, outside);
+                LittleTileCutoutInfo cutout = movedTo(shape, shaped.boundingBox, outside);
                 if (Mesh3dUtil.classifyTile(outside, cutout) != Mesh3dUtil.TileCoverage.EMPTY) return null;
             }
         }

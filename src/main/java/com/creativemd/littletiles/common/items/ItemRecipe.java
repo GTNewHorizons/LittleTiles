@@ -92,6 +92,7 @@ public class ItemRecipe extends Item implements ITilesRenderer, ILittleTile, IGu
     public ItemRecipe() {
         setCreativeTab(CreativeTabs.tabTools);
         hasSubtypes = true;
+        setMaxStackSize(1);
     }
 
     @Override

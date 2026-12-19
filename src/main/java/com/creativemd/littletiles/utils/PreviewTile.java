@@ -81,7 +81,7 @@ public class PreviewTile {
     /**
      * Places as much of the new tile as fits around the existing ones, like {@link #placeTileModeFill}. Where a part of
      * the new tile runs into an existing shape, or a tile leaving shapes free, it fills what that tile leaves free
-     * instead of leaving the tile's whole box empty, see {@link LittleTile#antiTilesAgainst}. Where the shapes cannot
+     * instead of leaving the tile's whole box empty, see {@link LittleTile#splitByShape}. Where the shapes cannot
      * describe that, the part leaves out its overlap, as the regular fill does.
      */
     private List<LittleTile> placeTileModeAntiFill(LittleTile tileNew, EntityPlayer player, ItemStack stack) {
@@ -96,7 +96,7 @@ public class PreviewTile {
                     continue;
                 }
                 newTiles.addAll(t.splitByTile(existing));
-                newTiles.addAll(t.antiTilesAgainst(existing));
+                newTiles.addAll(t.splitByShape(existing));
             }
             tiles = newTiles;
         }
@@ -126,7 +126,7 @@ public class PreviewTile {
             if (!t.isStructureBlock) {
                 newTiles.addAll(t.splitByTile(tileNew));
                 // Only its shape is cut out, not its whole box
-                newTiles.addAll(t.antiTilesAgainst(tileNew));
+                newTiles.addAll(t.splitByShape(tileNew));
             }
             t.destroy(false);
         }
@@ -141,6 +141,35 @@ public class PreviewTile {
         if (newTiles.isEmpty()) {
             // Trigger cleanup in case tile is empty
             tileNew.te.updateTiles();
+        }
+        return newTiles;
+    }
+
+    /**
+     * Gives the tiles the new tile overlaps its block, keeping their shape: each keeps what lies outside the new tile's
+     * box, and what lies inside becomes the new tile, cut to that tile's shape. Free space stays empty and structures
+     * are left alone. The new tile is always a box, see {@link LittleTilePlaceMode#placesOnlyBoxes}.
+     */
+    private List<LittleTile> placeTileModeReplace(LittleTile tileNew, EntityPlayer player, ItemStack stack) {
+        List<LittleTile> overlapping = new ArrayList<>();
+        for (LittleTile t : tileNew.te.getTiles()) {
+            if (!t.isStructureBlock && t.collidesWith(tileNew)) {
+                overlapping.add(t);
+            }
+        }
+
+        List<LittleTile> newTiles = new ArrayList<>();
+        for (LittleTile t : overlapping) {
+            List<LittleTile> inside = tileNew.cutTo(t);
+            if (inside.isEmpty()) continue;
+            newTiles.addAll(t.splitByTile(tileNew));
+            newTiles.addAll(inside);
+            t.destroy(false);
+        }
+
+        for (LittleTile tile : newTiles) {
+            tile.place();
+            tile.onPlaced(player, stack);
         }
         return newTiles;
     }
@@ -161,7 +190,7 @@ public class PreviewTile {
         }
 
         if (teLT.isSpaceForLittleTile(box.copy(), cutoutInfoCurrent)) {
-            if (placeMode == LittleTilePlaceMode.STENCIL) {
+            if (placeMode.onlyChangesTiles()) {
                 return null;
             }
             LT.place();
@@ -177,6 +206,8 @@ public class PreviewTile {
             return placeTileModeOverwrite(LT, player, stack, true);
         } else if (placeMode == LittleTilePlaceMode.STENCIL) {
             return placeTileModeOverwrite(LT, player, stack, false);
+        } else if (placeMode == LittleTilePlaceMode.REPLACE) {
+            return placeTileModeReplace(LT, player, stack);
         }
         return null;
     }

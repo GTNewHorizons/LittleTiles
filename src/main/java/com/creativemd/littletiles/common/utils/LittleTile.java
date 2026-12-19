@@ -580,14 +580,15 @@ public abstract class LittleTile {
     }
 
     /**
-     * Copies of this tile filling what it covers of the box both tiles share, less what the other tile covers there.
-     * The other tile is what all of its {@link LittleTileCutoutInfo#conditions} keep, so it leaves free, for each of
-     * them in turn, what that one doesn't keep but those before it do: one copy each, cut to that as well. Conditions
-     * keeping all of the box or none of it are left out, and so is each one a copy already has. Copies keeping nothing
-     * are left out, and so are those that would need more than {@link LittleTileCutoutInfo#MAX_FURTHER_SHAPES}: what
-     * they would fill is left empty, as fill does.
+     * The parts of this tile inside the box both tiles share that the other tile's shape leaves free. This is the
+     * counterpart of {@link #splitByTile}, which gives the parts outside that box. A plain box covers all of it, so
+     * against one there are none.
+     * <p>
+     * The other tile's shape can be made of several {@link LittleTileCutoutInfo#conditions}, and it only covers what
+     * all of them keep. So there is one copy for the space outside the first condition, one for the space inside the
+     * first but outside the second, and so on.
      */
-    public List<LittleTile> antiTilesAgainst(LittleTile other) {
+    public List<LittleTile> splitByShape(LittleTile other) {
         List<LittleTile> tiles = new ArrayList<>();
         LittleTileBox box = boundingBox.intersection(other.boundingBox);
         if (box == null || other.cutoutInfo == null) {
@@ -620,7 +621,7 @@ public abstract class LittleTile {
                 outside.inverted = !outside.inverted;
                 conditions.add(outside);
             }
-            addAntiTile(tiles, box, conditions);
+            addCutCopy(tiles, box, conditions);
             // Keeping nothing, it leaves all the rest free already
             if (kept == Mesh3dUtil.TileCoverage.EMPTY) {
                 break;
@@ -630,8 +631,35 @@ public abstract class LittleTile {
         return tiles;
     }
 
+    /**
+     * A copy of this tile in the box both tiles share, cut to the other tile's shape. This tile's own shape is left
+     * out, so it is meant for boxes. Empty if the other tile keeps none of the shared box.
+     */
+    public List<LittleTile> cutTo(LittleTile other) {
+        List<LittleTile> tiles = new ArrayList<>();
+        LittleTileBox box = boundingBox.intersection(other.boundingBox);
+        if (box == null) {
+            return tiles;
+        }
+
+        List<LittleTileCutoutInfo> conditions = new ArrayList<>();
+        if (other.cutoutInfo != null) {
+            for (LittleTileCutoutInfo condition : movedTo(other.cutoutInfo, other.boundingBox, box).conditions()) {
+                Mesh3dUtil.TileCoverage kept = Mesh3dUtil.classifyTile(box, condition);
+                if (kept == Mesh3dUtil.TileCoverage.EMPTY) {
+                    return tiles;
+                }
+                if (kept == Mesh3dUtil.TileCoverage.PARTIAL) {
+                    conditions.add(condition);
+                }
+            }
+        }
+        addCutCopy(tiles, box, conditions);
+        return tiles;
+    }
+
     /** Adds a copy of this tile in the box, cut to what all the conditions keep, unless that is nothing. */
-    private void addAntiTile(List<LittleTile> tiles, LittleTileBox box, List<LittleTileCutoutInfo> conditions) {
+    private void addCutCopy(List<LittleTile> tiles, LittleTileBox box, List<LittleTileCutoutInfo> conditions) {
         List<LittleTileCutoutInfo> distinct = new ArrayList<>(conditions.size());
         for (LittleTileCutoutInfo condition : conditions) {
             LittleTileCutoutInfo same = null;

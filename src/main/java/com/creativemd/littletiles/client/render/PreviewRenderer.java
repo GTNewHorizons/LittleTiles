@@ -13,6 +13,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
@@ -37,6 +38,8 @@ import com.creativemd.littletiles.common.items.ItemRecipe;
 import com.creativemd.littletiles.common.packet.LittleFlipPacket;
 import com.creativemd.littletiles.common.packet.LittleRotatePacket;
 import com.creativemd.littletiles.common.packet.LittleUndoRedoPacket;
+import com.creativemd.littletiles.common.tileentity.TileEntityLittleTiles;
+import com.creativemd.littletiles.common.utils.LittleTile;
 import com.creativemd.littletiles.common.utils.LittleTileBlockPos;
 import com.creativemd.littletiles.common.utils.LittleTileBounds;
 import com.creativemd.littletiles.common.utils.LittleTileCutoutInfo;
@@ -132,6 +135,15 @@ public class PreviewRenderer {
      */
     public static boolean insetsHit(LittleTilePlaceMode placeMode, MovingObjectPosition hit) {
         return PlacementHelper.insetsHit(Minecraft.getMinecraft().thePlayer, placeMode, hit);
+    }
+
+    /** The tile the client player looks at, null if the hit is not on tiles. */
+    public static LittleTile getAimedTile() {
+        Minecraft mc = Minecraft.getMinecraft();
+        MovingObjectPosition hit = mc.objectMouseOver;
+        if (hit == null || hit.typeOfHit != MovingObjectType.BLOCK) return null;
+        TileEntity tileEntity = mc.theWorld.getTileEntity(hit.blockX, hit.blockY, hit.blockZ);
+        return tileEntity instanceof TileEntityLittleTiles tiles ? tiles.getHitTile(mc.thePlayer) : null;
     }
 
     /** The pickable cubes of the two fixed chisel corners, {@link #firstHit} first: the grid cell each one names. */
@@ -637,6 +649,13 @@ public class PreviewRenderer {
                 boolean editingDeformedBox = isEditingDeformedBox();
                 if (editingDeformedBox) pos = LittleDeformedBoxHelper.placementAnchor();
 
+                // A copy of the tile looked at, placed over it, see ItemLittleChisel#getLittlePreview
+                boolean selectingTile = holdsChisel() && new LittleToolHandler(held).isTileShape();
+                if (selectingTile) {
+                    LittleTile aimed = getAimedTile();
+                    pos = aimed == null ? null : PlacementHelper.getTileAnchor(aimed);
+                }
+
                 if (pos != null && mc.thePlayer.getHeldItem() != null) {
                     if (GameSettings.isKeyDown(LittleTilesClient.mark) && !LittleTilesClient.pressedMark) {
                         LittleTilesClient.pressedMark = true;
@@ -715,8 +734,11 @@ public class PreviewRenderer {
                         previews = PlacementHelper
                                 .getPreviewTiles(mc.thePlayer, held, pos, markedHit != null, boundsTile, heldBounds);
                     } else {
-                        previews = PlacementHelper
-                                .getPreviewTiles(mc.thePlayer, mc.thePlayer.getHeldItem(), pos, markedHit != null);
+                        previews = PlacementHelper.getPreviewTiles(
+                                mc.thePlayer,
+                                mc.thePlayer.getHeldItem(),
+                                pos,
+                                markedHit != null || selectingTile);
                     }
 
                     double x = (double) pos.getPosX() - TileEntityRendererDispatcher.staticPlayerX;
@@ -761,7 +783,7 @@ public class PreviewRenderer {
 
                     // Sneaking is how corners are nudged up/down, so the shift handler overlay would otherwise be on
                     // screen for most of the time a box is being shaped.
-                    if (!editingDeformedBox && markedHit == null && mc.thePlayer.isSneaking()) {
+                    if (!editingDeformedBox && !selectingTile && markedHit == null && mc.thePlayer.isSneaking()) {
                         ArrayList<ShiftHandler> shifthandlers = new ArrayList<>();
 
                         for (PreviewTile preview : previews)

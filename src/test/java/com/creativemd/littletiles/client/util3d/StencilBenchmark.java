@@ -214,7 +214,7 @@ public class StencilBenchmark {
         for (LittleTile tile : overlapping) {
             tiles.remove(tile);
             tiles.addAll(tile.splitByTile(stencil));
-            tiles.addAll(tile.antiTilesAgainst(stencil));
+            tiles.addAll(tile.splitByShape(stencil));
         }
         cutNanos += System.nanoTime() - cutStart;
     }

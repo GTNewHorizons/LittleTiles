@@ -482,7 +482,7 @@ public class Mesh3dTests {
         filling.updateCorner();
         LittleTile anti = onlyAntiTile("", onlyAntiTile("", filling, first), second);
 
-        List<LittleTile> antiOfAnti = filling.antiTilesAgainst(anti);
+        List<LittleTile> antiOfAnti = filling.splitByShape(anti);
         assertEquals(2, antiOfAnti.size());
         double expected = Tile.of(first.getCutoutInfo()).volume() + Tile.of(second.getCutoutInfo()).volume()
                 - MeshCollision.sharedVolume(BLOCK, first.getCutoutInfo(), BLOCK, second.getCutoutInfo())
@@ -519,7 +519,7 @@ public class Mesh3dTests {
 
         // What stencil leaves of the tile, see PreviewTile#placeTileModeOverwrite
         List<LittleTile> remainder = existing.splitByTile(stencil);
-        remainder.addAll(existing.antiTilesAgainst(stencil));
+        remainder.addAll(existing.splitByShape(stencil));
         assertFalse("nothing is left", remainder.isEmpty());
         TileEntityLittleTiles block = new TileEntityLittleTiles();
         for (LittleTile tile : remainder) {
@@ -543,7 +543,7 @@ public class Mesh3dTests {
 
     /** The one tile anti fill makes for {@code filling} against {@code existing}. */
     private static LittleTile onlyAntiTile(String message, LittleTile filling, LittleTile existing) {
-        List<LittleTile> tiles = filling.antiTilesAgainst(existing);
+        List<LittleTile> tiles = filling.splitByShape(existing);
         assertEquals(message, 1, tiles.size());
         return tiles.get(0);
     }

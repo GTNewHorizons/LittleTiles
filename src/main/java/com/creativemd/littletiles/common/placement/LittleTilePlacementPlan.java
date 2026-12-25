@@ -2,16 +2,22 @@ package com.creativemd.littletiles.common.placement;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.Block.SoundType;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.BlockSnapshot;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
 
 import com.creativemd.littletiles.client.util3d.Mesh3dUtil;
 import com.creativemd.littletiles.client.util3d.Mesh3dUtil.TileCoverage;
+import com.creativemd.littletiles.common.packet.LittleBlockPacket;
 import com.creativemd.littletiles.common.structure.LittleStructure;
 import com.creativemd.littletiles.common.tileentity.TileEntityLittleTiles;
 import com.creativemd.littletiles.common.utils.LittleTile;
@@ -23,6 +29,7 @@ import com.creativemd.littletiles.common.utils.small.LittleTileCoord;
 import com.creativemd.littletiles.utils.PreviewTile;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 public class LittleTilePlacementPlan extends BasePlan {
 
@@ -58,6 +65,47 @@ public class LittleTilePlacementPlan extends BasePlan {
 
     public boolean canApplyPlan() {
         return canApplyPlan;
+    }
+
+    /**
+     * Whether the player may build in every block the plan changes. If not, those blocks are sent again, as the client
+     * already placed the tiles on its own.
+     */
+    public boolean isAllowed(World world, EntityPlayer player) {
+        Set<LittleStructure> structures = new ReferenceOpenHashSet<>();
+        for (PlacementEntry entry : entries) {
+            if (mayBuildIn(world, player, entry.coord.posX, entry.coord.posY, entry.coord.posZ)
+                    && mayRemoveStructures(world, player, entry, structures))
+                continue;
+            for (PlacementEntry refused : entries) {
+                world.markBlockForUpdate(refused.coord.posX, refused.coord.posY, refused.coord.posZ);
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /** Whether the player may change this block, as if they placed one there. */
+    public static boolean mayBuildIn(World world, EntityPlayer player, int x, int y, int z) {
+        return world.canMineBlock(player, x, y, z) && !ForgeEventFactory
+                .onPlayerBlockPlace(player, BlockSnapshot.getBlockSnapshot(world, x, y, z), ForgeDirection.UNKNOWN)
+                .isCanceled();
+    }
+
+    /** Overwriting one tile of a structure removes all of it, so it needs the same checks as breaking it. */
+    private boolean mayRemoveStructures(World world, EntityPlayer player, PlacementEntry entry,
+            Set<LittleStructure> checked) {
+        if (placeMode != LittleTilePlaceMode.OVERWRITE && placeMode != LittleTilePlaceMode.STENCIL) return true;
+        TileEntityLittleTiles tileEntity = getTileEntity(world, entry.coord);
+        if (tileEntity == null || !(player instanceof EntityPlayerMP playerMP)) return true;
+        for (LittleTile tile : tileEntity.getTiles()) {
+            if (!tile.isStructureBlock || checked.contains(tile.structure) || !entry.overlaps(tile)) continue;
+            if (!LittleBlockPacket
+                    .mayBreakWholeStructure(playerMP, tile, entry.coord.posX, entry.coord.posY, entry.coord.posZ))
+                return false;
+            checked.add(tile.structure);
+        }
+        return true;
     }
 
     public LittleTilePlacementPlanResult applyPlan(World world, EntityPlayer player, ItemStack stack,

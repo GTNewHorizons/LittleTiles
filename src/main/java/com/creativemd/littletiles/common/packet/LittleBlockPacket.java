@@ -6,6 +6,7 @@ import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.Packet;
@@ -19,6 +20,8 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import com.creativemd.creativecore.common.packet.CreativeCorePacket;
 import com.creativemd.creativecore.common.utils.ColorUtils;
@@ -29,13 +32,16 @@ import com.creativemd.littletiles.common.items.ItemColorTube;
 import com.creativemd.littletiles.common.items.ItemRecipe;
 import com.creativemd.littletiles.common.items.ItemTileContainer;
 import com.creativemd.littletiles.common.placement.LittleTileChangeRecorder;
+import com.creativemd.littletiles.common.placement.LittleTilePlacementPlan;
 import com.creativemd.littletiles.common.placement.LittleTilesPlacementHistory;
+import com.creativemd.littletiles.common.structure.LittleDoor;
 import com.creativemd.littletiles.common.tileentity.TileEntityLittleTiles;
 import com.creativemd.littletiles.common.utils.LittleTile;
 import com.creativemd.littletiles.common.utils.LittleTileBlock;
 import com.creativemd.littletiles.common.utils.LittleTileBlockColored;
 import com.creativemd.littletiles.common.utils.small.LittleTileBox;
 
+import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.netty.buffer.ByteBuf;
@@ -120,12 +126,19 @@ public class LittleBlockPacket extends CreativeCorePacket {
 
     @Override
     public void executeServer(EntityPlayer player) {
+        if (!isInReach((EntityPlayerMP) player)) return;
         TileEntity tileEntity = player.worldObj.getTileEntity(x, y, z);
         if (tileEntity instanceof TileEntityLittleTiles) {
             TileEntityLittleTiles littleEntity = (TileEntityLittleTiles) tileEntity;
             MovingObjectPosition moving = littleEntity.getMoving(pos, look);
             LittleTile tile = TileEntityLittleTiles.getHitTile(moving);
             if (tile != null) {
+                if (!mayRightClick(player, moving.sideHit)) {
+                    // The client already swung the door on its own
+                    if (action == Action.ACTIVATE && tile.isLoaded() && tile.structure instanceof LittleDoor door)
+                        door.resendSwing(player.worldObj);
+                    return;
+                }
                 switch (action) {
                     case ACTIVATE:
                         if (tile.onBlockActivated(
@@ -145,6 +158,10 @@ public class LittleBlockPacket extends CreativeCorePacket {
                         // can refuse, as it would a vanilla block break: claims, other protection, or a
                         // WorldEdit wand. A refused break resends the block to the client.
                         if (!(player instanceof EntityPlayerMP playerMP)) break;
+                        if (!player.worldObj.canMineBlock(player, x, y, z)) {
+                            player.worldObj.markBlockForUpdate(x, y, z);
+                            break;
+                        }
                         if (ForgeHooks.onBlockBreakEvent(
                                 player.worldObj,
                                 playerMP.theItemInWorldManager.getGameType(),
@@ -214,7 +231,7 @@ public class LittleBlockPacket extends CreativeCorePacket {
                         break;
                     case COLOR:
                         if (tile.getClass() == LittleTileBlock.class || tile instanceof LittleTileBlockColored) {
-                            int color = nbt.getInteger("color");
+                            int color = ItemColorTube.getColor(player.getCurrentEquippedItem());
                             LittleTile currentTile = tile;
 
                             int index = littleEntity.getTiles().indexOf(currentTile);
@@ -283,9 +300,6 @@ public class LittleBlockPacket extends CreativeCorePacket {
                         ItemRecipe.pickTiles(player, player.getHeldItem(), picked);
                         break;
                     case TOGGLE_COLLISION:
-                        if (player.getCurrentEquippedItem() == null
-                                || player.getCurrentEquippedItem().getItem() != LittleTiles.collisionTool)
-                            break;
                         tile.disableCollision = !tile.disableCollision;
                         littleEntity.update();
                         player.addChatComponentMessage(
@@ -294,9 +308,7 @@ public class LittleBlockPacket extends CreativeCorePacket {
                                                 : "message.littletiles.tile_collision.enabled"));
                         break;
                     case TOGGLE_CONNECTION:
-                        if (!player.capabilities.isCreativeMode || player.getCurrentEquippedItem() == null
-                                || player.getCurrentEquippedItem().getItem() != LittleTiles.connectionTool)
-                            break;
+                        if (!player.capabilities.isCreativeMode) break;
                         tile.disableConnection = !tile.disableConnection;
                         littleEntity.update();
                         player.addChatComponentMessage(
@@ -309,6 +321,43 @@ public class LittleBlockPacket extends CreativeCorePacket {
         }
     }
 
+    /** The same reach vanilla allows for breaking a block. */
+    private boolean isInReach(EntityPlayerMP player) {
+        double reach = player.theItemInWorldManager.getBlockReachDistance() + 1;
+        // Vanilla measures from 1.5 blocks above the feet
+        return player.getDistanceSq(x + 0.5, y + 0.5 - 1.5, z + 0.5) <= reach * reach;
+    }
+
+    /** The item an action is done with, null if it needs none. */
+    private Item getTool() {
+        return switch (action) {
+            case SAW -> LittleTiles.saw;
+            case COLOR -> LittleTiles.colorTube;
+            case SPLIT -> LittleTiles.rubberMallet;
+            case TOGGLE_COLLISION -> LittleTiles.collisionTool;
+            case TOGGLE_CONNECTION -> LittleTiles.connectionTool;
+            default -> null;
+        };
+    }
+
+    /**
+     * The client sends its action even if the server refused the right click it came from, so it needs the same checks
+     * again. Breaking has its own, and picking a recipe or a colour changes nothing in the world.
+     */
+    private boolean mayRightClick(EntityPlayer player, int side) {
+        if (action == Action.DESTROY || action == Action.RECIPE_PICK) return true;
+        Item tool = getTool();
+        ItemStack held = player.getCurrentEquippedItem();
+        if (tool != null && (held == null || held.getItem() != tool)) return false;
+        if (action == Action.COLOR && player.isSneaking()) return true;
+        if (!player.worldObj.canMineBlock(player, x, y, z)) return false;
+        PlayerInteractEvent event = ForgeEventFactory
+                .onPlayerInteract(player, PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK, x, y, z, side, player.worldObj);
+        if (event.isCanceled() || (tool == null ? event.useBlock : event.useItem) == Event.Result.DENY) return false;
+        // The tools change the block, which a claim can refuse to someone it lets click
+        return tool == null || LittleTilePlacementPlan.mayBuildIn(player.worldObj, player, x, y, z);
+    }
+
     /**
      * Breaking one tile of a structure removes all of it, possibly across several blocks, so the player must be allowed
      * to break each of those blocks, not just the clicked one. Otherwise a structure reaching into a protected claim
@@ -316,12 +365,12 @@ public class LittleBlockPacket extends CreativeCorePacket {
      *
      * @return false if any block refused, after resending the clicked block to the client
      */
-    private static boolean mayBreakWholeStructure(EntityPlayerMP player, LittleTile tile, int x, int y, int z) {
+    public static boolean mayBreakWholeStructure(EntityPlayerMP player, LittleTile tile, int x, int y, int z) {
         if (!tile.isStructureBlock || !tile.isLoaded()) return true;
         World world = player.worldObj;
         for (ChunkCoordinates coord : tile.structure.getTilesSortedPerBlock().getKeys()) {
             if (coord.posX == x && coord.posY == y && coord.posZ == z) continue;
-            if (ForgeHooks.onBlockBreakEvent(
+            if (!world.canMineBlock(player, coord.posX, coord.posY, coord.posZ) || ForgeHooks.onBlockBreakEvent(
                     world,
                     player.theItemInWorldManager.getGameType(),
                     player,

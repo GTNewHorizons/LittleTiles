@@ -1,11 +1,14 @@
 package com.creativemd.littletiles.common.structure;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -18,6 +21,7 @@ import com.creativemd.littletiles.common.gui.DoorConfigWidget;
 import com.creativemd.littletiles.common.gui.StructureConfigWidget;
 import com.creativemd.littletiles.common.gui.TileViewerWidget;
 import com.creativemd.littletiles.common.placement.LittleTilePlacementPlan;
+import com.creativemd.littletiles.common.placement.LittleTilePlacementPlan.SplitPreviewMap;
 import com.creativemd.littletiles.common.utils.LittleTile;
 import com.creativemd.littletiles.common.utils.LittleTilePlaceMode;
 import com.creativemd.littletiles.common.utils.LittleTilePreview;
@@ -145,22 +149,7 @@ public class LittleDoor extends LittleStructure {
          * missingOffset.z--; break; default: break; } LittleTileVec missingInfOffset = missingOffset.copy();
          * missingInfOffset.invert();
          */
-        ArrayList<PreviewTile> previews = new ArrayList<>();
-        // LittleTileVec blockOffset = new LittleTileVec(8, 8, 8);
-        // LittleTileVec blockInvOffset = blockOffset.copy();
-        // blockInvOffset.invert();
-        for (PreviewTile defaultpreview : defaultpreviews) {
-            PreviewTile box = defaultpreview.copy();
-
-            // box.box.addOffset(missingOffset);
-            box.box.rotateBoxWithCenter(direction, Vec3.createVectorHelper(1 / 32D, 1 / 32D, 1 / 32D));
-            // box.box.rotateBoxWithCenter(direction, Vec3.createVectorHelper(0, 0, 0));
-            // box.box.addOffset(missingInfOffset);
-            // box.box.addOffset(blockInvOffset);
-            // box.box.addOffset(new LittleTileVec(0, 0, 1));
-            box.box.addOffset(internalOffset);
-            previews.add(box);
-        }
+        ArrayList<PreviewTile> previews = rotatePreviews(defaultpreviews, direction, internalOffset);
 
         /*
          * LittleTileVec size = getSize(previews); switch(direction) { case SOUTH: size.invert(); size.x = 0; size.y =
@@ -207,6 +196,66 @@ public class LittleDoor extends LittleStructure {
         return false;
     }
 
+    private static ArrayList<PreviewTile> rotatePreviews(ArrayList<PreviewTile> defaultpreviews, Rotation direction,
+            LittleTileVec offset) {
+        ArrayList<PreviewTile> previews = new ArrayList<>();
+        for (PreviewTile defaultpreview : defaultpreviews) {
+            PreviewTile box = defaultpreview.copy();
+            box.box.rotateBoxWithCenter(direction, Vec3.createVectorHelper(1 / 32D, 1 / 32D, 1 / 32D));
+            box.box.addOffset(offset);
+            previews.add(box);
+        }
+        return previews;
+    }
+
+    /** The door's tiles, relative to its axis. */
+    private ArrayList<PreviewTile> getPreviews(LittleTileVec axisPoint) {
+        LittleTileVec invaxis = axisPoint.copy();
+        invaxis.invert();
+        ArrayList<PreviewTile> previews = new ArrayList<>();
+        for (LittleTile tileOfList : getTiles()) {
+            if (tileOfList.boundingBox != null) {
+                NBTTagCompound nbt = new NBTTagCompound();
+                tileOfList.saveTile(nbt);
+                LittleTileBox box = tileOfList.boundingBox.copy();
+                box.addOffset(
+                        new LittleTileVec(
+                                tileOfList.te.xCoord * 16,
+                                tileOfList.te.yCoord * 16,
+                                tileOfList.te.zCoord * 16));
+                box.addOffset(invaxis);
+                previews.add(new PreviewTile(box, new LittleTilePreview(box, nbt)));
+            }
+        }
+        return previews;
+    }
+
+    /**
+     * Sends the blocks of the door and those it can swing into again, for a client that swung it on its own although
+     * the server refused.
+     */
+    public void resendSwing(World world) {
+        if (axis == null || !hasLoaded()) return;
+        LittleTileVec axisPoint = getAxisVec();
+        int x = axisPoint.x / 16;
+        int y = axisPoint.y / 16;
+        int z = axisPoint.z / 16;
+        LittleTileVec offset = new LittleTileVec(axisPoint.x - x * 16, axisPoint.y - y * 16, axisPoint.z - z * 16);
+        Rotation rotation = switch (axis) {
+            case AxisX -> Rotation.UPX;
+            case AxisZ -> Rotation.UP;
+            default -> Rotation.SOUTH;
+        };
+        ArrayList<PreviewTile> previews = getPreviews(axisPoint);
+        SplitPreviewMap swung = new SplitPreviewMap();
+        for (Rotation direction : new Rotation[] { rotation, rotation.getOpposite() }) {
+            for (PreviewTile preview : rotatePreviews(previews, direction, offset)) preview.split(swung, x, y, z);
+        }
+        Set<ChunkCoordinates> blocks = new HashSet<>(swung.keySet());
+        for (LittleTile tile : getTiles()) blocks.add(tile.te.getCoord());
+        for (ChunkCoordinates coord : blocks) world.markBlockForUpdate(coord.posX, coord.posY, coord.posZ);
+    }
+
     @Override
     public boolean onBlockActivated(World world, LittleTile tile, int x, int y, int z, EntityPlayer player, int side,
             float moveX, float moveY, float moveZ) {
@@ -216,43 +265,14 @@ public class LittleDoor extends LittleStructure {
                         new ChatComponentText("Cannot interact with door! Not all tiles are loaded!"));
                 return true;
             }
-            ArrayList<PreviewTile> previews = new ArrayList<>();
-
             LittleTileVec axisPoint = getAxisVec();
 
             int mainX = axisPoint.x / 16;
             int mainY = axisPoint.y / 16;
             int mainZ = axisPoint.z / 16;
 
-            // LittleTileVec internalOffset = new LittleTileVec(axis.x-mainX*16, axis.y-mainY*16, axis.z-mainZ*16);
-            // internalOffset.invert();
-            LittleTileVec invaxis = axisPoint.copy();
-            // internalOffset.invert();
-            // invaxis.addVec(internalOffset);
-            invaxis.invert();
-
-            // invaxis.addVec(internalOffset);
             ArrayList<LittleTile> tiles = getTiles();
-            for (LittleTile tileOfList : tiles) {
-                if (tileOfList.boundingBox != null) {
-                    NBTTagCompound nbt = new NBTTagCompound();
-                    tileOfList.saveTile(nbt);
-                    LittleTileBox box = tileOfList.boundingBox.copy();
-                    box.addOffset(
-                            new LittleTileVec(
-                                    tileOfList.te.xCoord * 16,
-                                    tileOfList.te.yCoord * 16,
-                                    tileOfList.te.zCoord * 16));
-                    box.addOffset(invaxis);
-                    // box.addOffset(internalOffset);
-                    // box.set(-box.minX, -box.minY, -box.minZ, -box.maxX, -box.maxY, -box.maxZ);
-                    // box.addOffset(internalOffset);
-                    PreviewTile preview = new PreviewTile(box, new LittleTilePreview(box, nbt));
-                    previews.add(preview);
-                    // tiles.get(i).boundingBoxes.get(j).rotateBox(direction);
-                }
-
-            }
+            ArrayList<PreviewTile> previews = getPreviews(axisPoint);
 
             previews.add(new PreviewTileAxis(new LittleTileBox(0, 0, 0, 1, 1, 1), null, axis));
 

@@ -152,38 +152,20 @@ public class LittleTileBlockPos {
 
     public void moveSubX(int count) {
         subX += count;
-        while (subX > 15) {
-            subX -= 16;
-            posX++;
-        }
-        while (subX < 0) {
-            subX += 16;
-            posX--;
-        }
+        posX += subX >> 4;
+        subX &= 15;
     }
 
     public void moveSubY(int count) {
         subY += count;
-        while (subY > 15) {
-            subY -= 16;
-            posY++;
-        }
-        while (subY < 0) {
-            subY += 16;
-            posY--;
-        }
+        posY += subY >> 4;
+        subY &= 15;
     }
 
     public void moveSubZ(int count) {
         subZ += count;
-        while (subZ > 15) {
-            subZ -= 16;
-            posZ++;
-        }
-        while (subZ < 0) {
-            subZ += 16;
-            posZ--;
-        }
+        posZ += subZ >> 4;
+        subZ &= 15;
     }
 
     public void moveInDirection(ForgeDirection direction, int count) {

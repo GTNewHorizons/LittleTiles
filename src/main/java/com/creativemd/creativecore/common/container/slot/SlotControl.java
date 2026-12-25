@@ -34,12 +34,13 @@ public class SlotControl extends ContainerControl {
 
     public ItemStack lastSended;
 
+    /** Send the slot again, even if it hasn't changed */
+    private boolean resend;
+
     @Override
     public void detectChange() {
-        if (!ItemStack.areItemStacksEqual(lastSended, slot.getStack())) // || (lastSended != null && slot.getHasStack()
-                                                                        // && lastSended.stackSize !=
-                                                                        // slot.getStack().stackSize))
-        {
+        if (resend || !ItemStack.areItemStacksEqual(lastSended, slot.getStack())) {
+            resend = false;
             raiseEvent(new SlotChangeEvent(this));
             sendUpdate();
         }
@@ -92,7 +93,7 @@ public class SlotControl extends ContainerControl {
     }
 
     public void dropItem(boolean ctrl) {
-        if (slot.getHasStack()) {
+        if (slot.getHasStack() && slot.getStack().stackSize > 0 && slot.canTakeStack(parent.player)) {
             ItemStack drop = slot.getStack().copy();
             if (ctrl) {
                 slot.putStack(null);
@@ -154,7 +155,9 @@ public class SlotControl extends ContainerControl {
                 else inventoryplayer.setItemStack(null);
             } else {
                 int left = hand.stackSize - stackSize;
-                if (left > 1) parent.player.dropPlayerItemWithRandomChoice(slotItem.copy(), true);
+                if (left > 0) {
+                    parent.player.dropPlayerItemWithRandomChoice(slotItem.copy(), true);
+                }
                 ItemStack inSlot = hand.copy();
                 inSlot.stackSize = Math.min(stackSize, hand.stackSize);
                 slot.putStack(inSlot);
@@ -175,8 +178,8 @@ public class SlotControl extends ContainerControl {
                     for (int i = 0; i < parent.controls.size(); i++) {
                         if (parent.controls.get(i) instanceof SlotControl) {
                             Slot mergeSlot = ((SlotControl) parent.controls.get(i)).slot;
-                            if (mergeSlot.inventory != slot.inventory) {
-                                boolean canStack = Container.func_94527_a(slot, stack, true);
+                            if (mergeSlot.inventory != slot.inventory && mergeSlot.canTakeStack(parent.player)) {
+                                boolean canStack = Container.func_94527_a(mergeSlot, stack, true);
                                 if (canStack && mergeSlot.getHasStack() && mergeSlot.getStack().stackSize > 0) {
                                     stack.stackSize++;
                                     mergeSlot.getStack().stackSize--;
@@ -197,9 +200,9 @@ public class SlotControl extends ContainerControl {
                         Slot mergeSlot = ((SlotControl) parent.controls.get(i)).slot;
                         if (mergeSlot.inventory != slot.inventory) {
 
+                            int before = copy.stackSize;
                             copy = putItemInSlot(mergeSlot, copy);
-                            if (copy != null) stack.stackSize -= amount - copy.stackSize;
-                            else stack.stackSize -= amount;
+                            stack.stackSize -= before - (copy == null ? 0 : copy.stackSize);
 
                             if (slot.getStack().stackSize == 0) {
                                 slot.putStack(null);
@@ -234,7 +237,7 @@ public class SlotControl extends ContainerControl {
             }
         } else if (mouseButton == 1) {
             if (hand != null) {
-                if (slot.isItemValid(hand)) {
+                if (hand.stackSize > 0 && slot.isItemValid(hand)) {
                     boolean canStack = Container.func_94527_a(slot, hand, true);
                     if (canStack) {
                         int stacksize = 1;
@@ -274,6 +277,9 @@ public class SlotControl extends ContainerControl {
     }
 
     public void splitStack(int[] slots, ItemStack stack, boolean isRightClick) {
+        if (slots.length > parent.controls.size()) {
+            return;
+        }
         stack = stack.copy();
         int StackPerSlot = MathHelper.floor_float((float) stack.stackSize / (float) slots.length);
         if (isRightClick) StackPerSlot = 1;
@@ -283,6 +289,11 @@ public class SlotControl extends ContainerControl {
                     || !(parent.controls.get(slots[i]) instanceof SlotControl))
                 continue;
             SlotControl control = (SlotControl) parent.controls.get(slots[i]);
+            // The client has already split its own stack, so always send it what the slot really has
+            control.resend = true;
+            if (!Container.func_94527_a(control.slot, stack, true) || !control.slot.isItemValid(stack)) {
+                continue;
+            }
             int stackSize = Math.min(control.slot.getSlotStackLimit(), stack.getMaxStackSize());
             if (control.slot.getHasStack()) stackSize -= control.slot.getStack().stackSize;
 
@@ -295,8 +306,8 @@ public class SlotControl extends ContainerControl {
                 ItemStack inSlot = stack.copy();
                 inSlot.stackSize = size;
                 control.slot.putStack(inSlot);
+                stack.stackSize -= use;
             }
-            stack.stackSize -= use;
         }
         if (stack.stackSize <= 0) parent.player.inventory.setItemStack(null);
         else parent.player.inventory.setItemStack(stack.copy());

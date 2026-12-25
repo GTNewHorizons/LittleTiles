@@ -295,6 +295,9 @@ public class ItemBlockTiles extends ItemBlock
         if (!plan.canApplyPlan()) {
             return false;
         }
+        if (!world.isRemote && !plan.isAllowed(world, player)) {
+            return false;
+        }
 
         boolean shouldRecordHistory = !world.isRemote && player.capabilities.isCreativeMode;
         LittleTilePlacementPlanResult placementResult = plan.applyPlan(world, player, stack, structure);

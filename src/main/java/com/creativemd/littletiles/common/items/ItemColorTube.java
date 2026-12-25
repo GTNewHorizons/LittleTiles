@@ -90,10 +90,8 @@ public class ItemColorTube extends Item implements IGuiCreator {
         TileEntity tileEntity = world.getTileEntity(x, y, z);
         if (tileEntity instanceof TileEntityLittleTiles) {
             if (world.isRemote) {
-                NBTTagCompound nbt = new NBTTagCompound();
-                nbt.setInteger("color", getColor(stack));
-                PacketHandler.sendPacketToServer(
-                        new LittleBlockPacket(x, y, z, player, LittleBlockPacket.Action.COLOR, nbt));
+                PacketHandler
+                        .sendPacketToServer(new LittleBlockPacket(x, y, z, player, LittleBlockPacket.Action.COLOR));
             }
             return true;
         }

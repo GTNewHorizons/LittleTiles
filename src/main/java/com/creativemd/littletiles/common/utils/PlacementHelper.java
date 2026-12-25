@@ -48,7 +48,7 @@ public final class PlacementHelper {
 
     /**
      * Whether the stack places at least one tile and all its materials pass the
-     * {@link com.creativemd.littletiles.common.BlockValidator}.
+     * {@link com.creativemd.littletiles.common.BlockValidator}. Tiles holding a tile entity can't be placed from items.
      */
     public static boolean hasOnlyValidMaterials(ItemStack stack) {
         ILittleTile littleTile = getLittleInterface(stack);
@@ -58,6 +58,7 @@ public final class PlacementHelper {
         for (LittleTilePreview preview : previews) {
             if (preview == null || preview.nbt == null || !LittleMaterial.readFromNBT(preview.nbt).isValid())
                 return false;
+            if (LittleTile.getClassByID(preview.nbt.getString("tID")) == LittleTileTileEntity.class) return false;
         }
         return true;
     }

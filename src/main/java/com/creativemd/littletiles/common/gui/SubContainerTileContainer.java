@@ -36,6 +36,11 @@ public class SubContainerTileContainer extends SubContainer {
 
     @CustomEventSubscribe
     public void onSlotChange(SlotChangeEvent event) {
+        // Using an item swaps its stack for a copy, so look it up every time.
+        stack = player.inventory.getStackInSlot(index);
+        if (stack == null || !(stack.getItem() instanceof ItemTileContainer)) {
+            return;
+        }
         ItemStack slot = basic.getStackInSlot(0);
         // A recipe holds no material, it only describes tiles.
         if (slot != null && !(slot.getItem() instanceof ItemRecipe)) {
@@ -80,7 +85,7 @@ public class SubContainerTileContainer extends SubContainer {
                 if (stack.stackTagCompound == null) {
                     stack.stackTagCompound = new NBTTagCompound();
                 }
-                NBTTagCompound nbt = stack.stackTagCompound;
+                NBTTagCompound nbt = (NBTTagCompound) stack.stackTagCompound.copy();
                 nbt.setBoolean("needUpdate", true);
                 sendUpdate(nbt);
                 if (!(slot.getItem() instanceof ItemTileContainer)) basic.setInventorySlotContents(0, null);
@@ -96,13 +101,21 @@ public class SubContainerTileContainer extends SubContainer {
 
     @Override
     public void onGuiClosed() {
-        player.inventory.mainInventory[this.index] = stack;
+        super.onGuiClosed();
+        ItemStack left = basic.getStackInSlotOnClosing(0);
+        if (left != null) {
+            player.dropPlayerItemWithRandomChoice(left, false);
+        }
     }
 
     @Override
     public void onGuiPacket(int controlID, NBTTagCompound nbt, EntityPlayer player) {
         if (controlID == 0) {
             if (nbt == null) return;
+            stack = player.inventory.getStackInSlot(index);
+            if (stack == null || !(stack.getItem() instanceof ItemTileContainer)) {
+                return;
+            }
             ItemStack dropStack = ItemStack.loadItemStackFromNBT(nbt);
             if (dropStack == null || dropStack.stackSize <= 0) return;
             Block block = Block.getBlockFromItem(dropStack.getItem());
@@ -110,11 +123,13 @@ public class SubContainerTileContainer extends SubContainer {
             ArrayList<BlockEntry> entries = ItemTileContainer.loadMap(stack);
             for (int i = 0; i < entries.size(); i++) {
                 if (entries.get(i).block == block && entries.get(i).meta == meta) {
-                    if (entries.get(i).value > 1) {
-                        int drain = Math.min((int) entries.get(i).value, dropStack.stackSize);
+                    if (entries.get(i).value >= 1) {
+                        ItemStack drop = entries.get(i).getItemStack();
+                        int drain = Math.min(dropStack.stackSize, drop.getMaxStackSize());
+                        drain = Math.min(drain, (int) entries.get(i).value);
                         entries.get(i).value -= drain;
-                        dropStack.stackSize = drain;
-                        WorldUtils.dropItem(player, dropStack);
+                        drop.stackSize = drain;
+                        WorldUtils.dropItem(player, drop);
                     }
                     if (entries.get(i).value == 0) entries.remove(i);
                     break;
@@ -122,7 +137,7 @@ public class SubContainerTileContainer extends SubContainer {
             }
             ItemTileContainer.saveMap(stack, entries);
 
-            NBTTagCompound nbt2 = stack.stackTagCompound;
+            NBTTagCompound nbt2 = (NBTTagCompound) stack.stackTagCompound.copy();
             nbt2.setBoolean("needUpdate", true);
             sendUpdate(nbt2);
         }

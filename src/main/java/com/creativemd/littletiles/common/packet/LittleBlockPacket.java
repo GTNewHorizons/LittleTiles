@@ -100,7 +100,7 @@ public class LittleBlockPacket extends CreativeCorePacket {
 
     @Override
     public void executeServer(EntityPlayer player) {
-        if (action == null) return;
+        if (action == null || !isInReach((EntityPlayerMP) player)) return;
         TileEntity tileEntity = player.worldObj.getTileEntity(x, y, z);
         if (tileEntity instanceof TileEntityLittleTiles) {
             TileEntityLittleTiles littleEntity = (TileEntityLittleTiles) tileEntity;
@@ -112,6 +112,10 @@ public class LittleBlockPacket extends CreativeCorePacket {
                         // can refuse, as it would a vanilla block break: claims, other protection, or a
                         // WorldEdit wand. A refused break resends the block to the client.
                         if (!(player instanceof EntityPlayerMP playerMP)) break;
+                        if (!player.worldObj.canMineBlock(player, x, y, z)) {
+                            player.worldObj.markBlockForUpdate(x, y, z);
+                            break;
+                        }
                         if (ForgeHooks.onBlockBreakEvent(
                                 player.worldObj,
                                 playerMP.theItemInWorldManager.getGameType(),
@@ -168,6 +172,13 @@ public class LittleBlockPacket extends CreativeCorePacket {
         }
     }
 
+    /** The same reach vanilla allows for breaking a block. */
+    private boolean isInReach(EntityPlayerMP player) {
+        double reach = player.theItemInWorldManager.getBlockReachDistance() + 1;
+        // Vanilla measures from 1.5 blocks above the feet
+        return player.getDistanceSq(x + 0.5, y + 0.5 - 1.5, z + 0.5) <= reach * reach;
+    }
+
     /**
      * Breaking one tile of a structure removes all of it, possibly across several blocks, so the player must be allowed
      * to break each of those blocks, not just the clicked one. Otherwise a structure reaching into a protected claim
@@ -175,12 +186,12 @@ public class LittleBlockPacket extends CreativeCorePacket {
      *
      * @return false if any block refused, after resending the clicked block to the client
      */
-    private static boolean mayBreakWholeStructure(EntityPlayerMP player, LittleTile tile, int x, int y, int z) {
+    public static boolean mayBreakWholeStructure(EntityPlayerMP player, LittleTile tile, int x, int y, int z) {
         if (!tile.isStructureBlock || !tile.isLoaded()) return true;
         World world = player.worldObj;
         for (ChunkCoordinates coord : tile.structure.getTilesSortedPerBlock().getKeys()) {
             if (coord.posX == x && coord.posY == y && coord.posZ == z) continue;
-            if (ForgeHooks.onBlockBreakEvent(
+            if (!world.canMineBlock(player, coord.posX, coord.posY, coord.posZ) || ForgeHooks.onBlockBreakEvent(
                     world,
                     player.theItemInWorldManager.getGameType(),
                     player,

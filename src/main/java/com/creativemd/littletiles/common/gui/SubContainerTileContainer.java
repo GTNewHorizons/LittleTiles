@@ -113,8 +113,9 @@ public class SubContainerTileContainer extends SubContainer {
                     if (entries.get(i).value > 1) {
                         int drain = Math.min((int) entries.get(i).value, dropStack.stackSize);
                         entries.get(i).value -= drain;
-                        dropStack.stackSize = drain;
-                        WorldUtils.dropItem(player, dropStack);
+                        ItemStack drop = entries.get(i).getItemStack();
+                        drop.stackSize = drain;
+                        WorldUtils.dropItem(player, drop);
                     }
                     if (entries.get(i).value == 0) entries.remove(i);
                     break;

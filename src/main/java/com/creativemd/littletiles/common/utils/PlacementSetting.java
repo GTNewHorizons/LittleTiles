@@ -63,6 +63,7 @@ public final class PlacementSetting {
 
     public static void setPlaceMode(EntityPlayer player, int placeMode) {
         LittleTilePlaceMode mode = LittleTilePlaceMode.fromOrdinal(placeMode);
+        if (mode.isChiselOnly()) mode = LittleTilePlaceMode.NORMAL;
         if (player.worldObj.isRemote) clientPlaceMode = mode;
         else save(player).setByte("placeMode", (byte) mode.ordinal());
     }

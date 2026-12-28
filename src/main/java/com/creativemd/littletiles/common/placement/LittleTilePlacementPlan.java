@@ -75,7 +75,7 @@ public class LittleTilePlacementPlan extends BasePlan {
             for (Fragment fragment : entry.fragments) {
                 applyTile(entry, fragment, tile, player, stack, structure);
             }
-            if (structure != null) tile.combineTiles(structure);
+            tile.combineTiles();
         });
         for (SoundType soundType : soundsToBePlayed) {
             playTileSound(world, player, soundType);

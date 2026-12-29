@@ -39,7 +39,6 @@ public class SubGuiTileContainer extends SubGui {
     public void createControls() {
         ArrayList<String> lines = new ArrayList<>();
         ArrayList<ItemStack> stacks = new ArrayList<>();
-        if (stack.stackTagCompound == null) stack.stackTagCompound = new NBTTagCompound();
         ArrayList<BlockEntry> map = ItemTileContainer.loadMap(stack);
         for (BlockEntry entry : map) {
             if (!(entry.block instanceof BlockAir) && entry.block != null) {

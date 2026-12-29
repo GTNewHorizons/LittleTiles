@@ -273,7 +273,8 @@ public class ItemBlockTiles extends ItemBlock
             return false;
         }
 
-        ArrayList<PreviewTile> previews = PlacementHelper.getPreviewTiles(player, stack, pos, customPlacement);
+        // From a copy, the previews can share the stack's tag and are changed below
+        ArrayList<PreviewTile> previews = PlacementHelper.getPreviewTiles(player, stack.copy(), pos, customPlacement);
         if (isChiselTooBig(player, previews)) {
             // The client checks the same limit, so only the server tells the player.
             if (!world.isRemote) {
@@ -288,6 +289,20 @@ public class ItemBlockTiles extends ItemBlock
             structure = ((ILittleTile) stack.getItem()).getLittleStructure(stack);
         } else if (Block.getBlockFromItem(stack.getItem()) instanceof ILittleTile) {
             structure = ((ILittleTile) Block.getBlockFromItem(stack.getItem())).getLittleStructure(stack);
+        }
+
+        // Structures the hammer used to pick up only have it in their first tile
+        if (structure == null && stack.getItem() == LittleTiles.multiTiles
+                && placeMode.canPlaceStructures()
+                && !previews.isEmpty()
+                && previews.get(0).preview != null) {
+            structure = LittleStructure.createAndLoadStructure(previews.get(0).preview.nbt, null);
+        }
+        // Apart from that it's up to the item which structure the tiles belong to, not to what each tile saved
+        for (PreviewTile preview : previews) {
+            if (preview.preview != null) {
+                preview.preview.nbt.removeTag("isStructure");
+            }
         }
 
         // Stencil and replace only change existing tiles, so there is no structure, only its shape to cut out

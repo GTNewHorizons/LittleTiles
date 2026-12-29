@@ -144,8 +144,8 @@ public abstract class LittleStructure {
     public void loadFromNBT(NBTTagCompound nbt) {
         if (nbt.hasKey("stack")) dropStack = ItemStack.loadItemStackFromNBT(nbt.getCompoundTag("stack"));
 
-        // LoadTiles
-        if (nbt.hasKey("count")) {
+        // LoadTiles, there are none yet for the structure of an item
+        if (mainTile != null && nbt.hasKey("count")) {
             tilesToLoad = new ArrayList<>();
             int count = nbt.getInteger("count");
             for (int i = 0; i < count; i++) {

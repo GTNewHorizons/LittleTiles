@@ -130,22 +130,28 @@ public class GuiTilePlacement {
         flow.size(120, 40);
         IKey info = new DynamicKey(() -> IKey.str(shownPlaceMode().getInfo()));
 
+        List<LittleTilePlaceMode> modes = new ArrayList<>();
+        for (LittleTilePlaceMode mode : LittleTilePlaceMode.values()) {
+            if (!mode.isChiselOnly()) modes.add(mode);
+        }
         // A DropDownMenu can't hide choices, so structures get their own one without the modes which can't place them
         List<LittleTilePlaceMode> structureModes = new ArrayList<>();
-        for (LittleTilePlaceMode mode : LittleTilePlaceMode.values()) {
+        for (LittleTilePlaceMode mode : modes) {
             if (mode.canPlaceStructures()) structureModes.add(mode);
         }
         DropDownMenu all = new DropDownMenu();
         DropDownMenu forStructures = new DropDownMenu();
         all.size(120, 20).background(GuiTextures.BUTTON_CLEAN);
         forStructures.size(120, 20).background(GuiTextures.BUTTON_CLEAN);
-        for (LittleTilePlaceMode mode : LittleTilePlaceMode.values()) {
-            all.addChoice(menu -> selectPlaceMode(mode, all, forStructures, structureModes), mode.getName());
+        for (LittleTilePlaceMode mode : modes) {
+            all.addChoice(menu -> selectPlaceMode(mode, all, forStructures, modes, structureModes), mode.getName());
         }
         for (LittleTilePlaceMode mode : structureModes) {
-            forStructures.addChoice(menu -> selectPlaceMode(mode, all, forStructures, structureModes), mode.getName());
+            forStructures.addChoice(
+                    menu -> selectPlaceMode(mode, all, forStructures, modes, structureModes),
+                    mode.getName());
         }
-        showPlaceMode(PlacementSetting.getPlaceMode(player), all, forStructures, structureModes);
+        showPlaceMode(PlacementSetting.getPlaceMode(player), all, forStructures, modes, structureModes);
         all.setEnabledIf(menu -> !structure.getAsBoolean());
         forStructures.setEnabledIf(menu -> structure.getAsBoolean());
 
@@ -157,15 +163,15 @@ public class GuiTilePlacement {
     }
 
     private void selectPlaceMode(LittleTilePlaceMode mode, DropDownMenu all, DropDownMenu forStructures,
-            List<LittleTilePlaceMode> structureModes) {
+            List<LittleTilePlaceMode> modes, List<LittleTilePlaceMode> structureModes) {
         placeMode.setIntValue(mode.ordinal());
-        showPlaceMode(mode, all, forStructures, structureModes);
+        showPlaceMode(mode, all, forStructures, modes, structureModes);
     }
 
     /** Both menus show the mode, the one for structures what it places them with, see {@link #shownPlaceMode}. */
     private static void showPlaceMode(LittleTilePlaceMode mode, DropDownMenu all, DropDownMenu forStructures,
-            List<LittleTilePlaceMode> structureModes) {
-        all.setSelectedIndex(mode.ordinal());
+            List<LittleTilePlaceMode> modes, List<LittleTilePlaceMode> structureModes) {
+        all.setSelectedIndex(modes.indexOf(mode));
         LittleTilePlaceMode structureMode = mode.canPlaceStructures() ? mode : LittleTilePlaceMode.NORMAL;
         forStructures.setSelectedIndex(structureModes.indexOf(structureMode));
     }

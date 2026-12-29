@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 import net.minecraft.client.gui.Gui;
 import net.minecraft.init.Blocks;
@@ -43,14 +44,16 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
     private static final Vector3i FULL_TILE = new Vector3i(16, 16, 16);
     private static final Vector3i ZERO = new Vector3i();
     private static final Map<LittleTileShapeMode, Mesh3d> PREVIEW_MESHES = new EnumMap<>(LittleTileShapeMode.class);
-    /** Laid over the selector while it is locked, to gray it out. */
-    private static final int LOCKED_OVERLAY = 0xA0505050;
+    /** Laid over a choice which isn't allowed, to gray it out. */
+    private static final int DISALLOWED_OVERLAY = 0xA0505050;
 
     private IDrawable arrowClosed;
     private IDrawable arrowOpened;
     private final DropDownWrapper menu = new DropDownWrapper();
-    private BooleanSupplier locked = () -> false;
-    private int lockedIndex = -1;
+    /** The shape of each choice, by index. */
+    private final List<LittleTileShapeMode> shapes = new ArrayList<>();
+    private Predicate<LittleTileShapeMode> allowed = shape -> true;
+    private int fallbackIndex = -1;
 
     public ShapeSelectorWidget() {
         menu.setEnabled(false);
@@ -69,17 +72,18 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
     }
 
     /**
-     * While {@code when} holds, the selector shows the choice at {@code index} grayed out and cannot be opened. The
-     * selected index is kept, so it shows again once the lock is lifted.
+     * Only the shapes {@code allowed} accepts can be picked, the others are grayed out. While the selected one isn't
+     * allowed, the selector shows the choice at {@code fallbackIndex} instead. The selected index is kept, so it shows
+     * again once it is allowed.
      */
-    public ShapeSelectorWidget lockTo(int index, BooleanSupplier when) {
-        this.lockedIndex = index;
-        this.locked = when;
+    public ShapeSelectorWidget allowIf(Predicate<LittleTileShapeMode> allowed, int fallbackIndex) {
+        this.allowed = allowed;
+        this.fallbackIndex = fallbackIndex;
         return getThis();
     }
 
-    private boolean isLocked() {
-        return locked.getAsBoolean();
+    private boolean isAllowed(LittleTileShapeMode shape) {
+        return allowed.test(shape);
     }
 
     public ShapeSelectorWidget setArrows(IDrawable closed, IDrawable opened) {
@@ -90,17 +94,21 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
 
     public ShapeSelectorWidget addChoice(ShapeSelected onSelect, LittleTileShapeMode shape) {
         ButtonWidget<?> button = new ButtonWidget<>();
-        ShapePreviewWidget preview = new ShapePreviewWidget(shape);
+        ShapePreviewWidget preview = new ShapePreviewWidget(shape, () -> isAllowed(shape));
         int itemWidth = Math.max(0, (getArea().width <= 0 ? 180 : getArea().width) - ROW_CONTENT_GUTTER);
         button.size(itemWidth, ROW_HEIGHT);
         preview.size(itemWidth, ROW_HEIGHT);
 
         int index = menu.count;
         menu.addItem(button);
+        shapes.add(shape);
 
         button.child(preview);
         button.pos(0, index * ROW_HEIGHT);
         button.onMouseReleased(m -> {
+            if (!isAllowed(shape)) {
+                return true;
+            }
             menu.setOpened(false);
             menu.setCurrentIndex(index);
             onSelect.selected(this);
@@ -111,9 +119,6 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
 
     @Override
     public Result onMousePressed(int mouseButton) {
-        if (isLocked()) {
-            return Result.STOP;
-        }
         if (!menu.isOpen()) {
             menu.setOpened(true);
             menu.setEnabled(true);
@@ -125,22 +130,14 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
     }
 
     @Override
-    public void onUpdate() {
-        super.onUpdate();
-        // the lock can come on while the menu is open, through another widget
-        if (isLocked() && menu.isOpen()) {
-            menu.setOpened(false);
-            menu.setEnabled(false);
-        }
-    }
-
-    @Override
     public void draw(ModularGuiContext context, WidgetThemeEntry widgetTheme) {
         super.draw(context, widgetTheme);
         Area area = getArea();
         int smallerSide = Math.min(area.width, area.height);
-        boolean locked = isLocked();
-        IWidget selectedItem = locked ? menu.getItem(lockedIndex) : menu.getSelectedItem();
+        IWidget selectedItem = menu.getSelectedItem();
+        if (selectedItem != null && !isAllowed(shapes.get(menu.getCurrentIndex()))) {
+            selectedItem = menu.getItem(fallbackIndex);
+        }
         if (selectedItem != null) {
             IWidget child = selectedItem.getChildren().get(0);
             boolean oldEnabled = selectedItem.isEnabled();
@@ -160,10 +157,6 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
                 arrowSize,
                 arrowSize,
                 getWidgetTheme(context.getTheme()).getTheme());
-
-        if (locked) {
-            Gui.drawRect(0, 0, area.width, area.height, LOCKED_OVERLAY);
-        }
     }
 
     @Override
@@ -183,7 +176,8 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
     }
 
     private static Mesh3d createPreviewMesh(LittleTileShapeMode shape) {
-        if (shape == LittleTileShapeMode.BOX) {
+        // Selecting a tile has no shape of its own to show
+        if (shape == LittleTileShapeMode.BOX || shape.selectsTiles()) {
             return Mesh3dUtil.createBoxMesh();
         }
 
@@ -225,10 +219,12 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
     private static class ShapePreviewWidget extends TextWidget<ShapePreviewWidget> {
 
         private final LittleTileShapeMode shape;
+        private final BooleanSupplier allowed;
 
-        public ShapePreviewWidget(LittleTileShapeMode shape) {
+        public ShapePreviewWidget(LittleTileShapeMode shape, BooleanSupplier allowed) {
             super(IKey.str(shape.getName()));
             this.shape = shape;
+            this.allowed = allowed;
         }
 
         @Override
@@ -239,6 +235,9 @@ public class ShapeSelectorWidget extends SingleChildWidget<ShapeSelectorWidget> 
             int previewY = Math.max(0, (area.height - PREVIEW_SIZE) / 2);
             drawTexturedPreview(getPreviewMesh(shape), previewX, previewY, PREVIEW_SIZE);
             getKey().draw(context, PREVIEW_SIZE + 8, 0, 0, area.height, theme);
+            if (!allowed.getAsBoolean()) {
+                Gui.drawRect(0, 0, area.width, area.height, DISALLOWED_OVERLAY);
+            }
         }
     }
 

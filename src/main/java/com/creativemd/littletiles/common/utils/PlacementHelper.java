@@ -264,13 +264,28 @@ public final class PlacementHelper {
 
     /**
      * Whether {@code placeMode} takes the cell behind the face looked at, see
-     * {@link LittleTileBlockPos#fromMovingObjectPosition(MovingObjectPosition, int, boolean)}. Stencil does, as it
-     * removes, but only in tiles: it cannot cut into a regular block.
+     * {@link LittleTileBlockPos#fromMovingObjectPosition(MovingObjectPosition, int, boolean)}. Stencil and replace do,
+     * as they change what is there, but only in tiles: they cannot cut into a regular block.
      */
     public static boolean insetsHit(EntityPlayer player, LittleTilePlaceMode placeMode, MovingObjectPosition hit) {
-        return placeMode == LittleTilePlaceMode.STENCIL && hit != null
+        return placeMode.onlyChangesTiles() && hit != null
                 && hit.typeOfHit == MovingObjectType.BLOCK
                 && canBePlacedInsideBlock(player, hit.blockX, hit.blockY, hit.blockZ);
+    }
+
+    /**
+     * Where the chisel places a copy of {@code tile}: the min corner of its box, see {@link #getTilesBox}. The chisel
+     * doesn't use the side.
+     */
+    public static LittleTileBlockPos getTileAnchor(LittleTile tile) {
+        return new LittleTileBlockPos(
+                tile.te.xCoord,
+                tile.te.yCoord,
+                tile.te.zCoord,
+                tile.boundingBox.minX,
+                tile.boundingBox.minY,
+                tile.boundingBox.minZ,
+                ForgeDirection.UNKNOWN);
     }
 
     public static boolean canBePlacedInsideBlock(EntityPlayer player, int x, int y, int z) {

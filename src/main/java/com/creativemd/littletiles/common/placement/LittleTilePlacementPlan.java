@@ -75,7 +75,7 @@ public class LittleTilePlacementPlan extends BasePlan {
             for (Fragment fragment : entry.fragments) {
                 applyTile(entry, fragment, tile, player, stack, structure);
             }
-            if (structure != null) tile.combineTiles(structure);
+            tile.combineTiles();
         });
         for (SoundType soundType : soundsToBePlayed) {
             playTileSound(world, player, soundType);
@@ -102,9 +102,9 @@ public class LittleTilePlacementPlan extends BasePlan {
             TileEntityLittleTiles tile = getTileEntity(world, coord);
             Block block = world.getBlock(coord.posX, coord.posY, coord.posZ);
 
-            // STENCIL only removes overlapping tiles, so it needs an existing TE — otherwise we'd stamp
+            // STENCIL and REPLACE only change overlapping tiles, so they need an existing TE — otherwise we'd stamp
             // an empty BlockTile onto air. Skip the coord rather than rejecting the whole plan.
-            if (placeMode == LittleTilePlaceMode.STENCIL && tile == null) continue;
+            if (placeMode.onlyChangesTiles() && tile == null) continue;
 
             if (!canHoldTiles(block, tile)) {
                 if (partial) continue;

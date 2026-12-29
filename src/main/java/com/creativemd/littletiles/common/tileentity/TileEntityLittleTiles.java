@@ -24,7 +24,6 @@ import com.creativemd.littletiles.LittleTiles;
 import com.creativemd.littletiles.client.util3d.Mesh3d;
 import com.creativemd.littletiles.client.util3d.MeshCollision;
 import com.creativemd.littletiles.client.util3d.TriangleRayIntersect;
-import com.creativemd.littletiles.common.structure.LittleStructure;
 import com.creativemd.littletiles.common.utils.LittleTile;
 import com.creativemd.littletiles.common.utils.LittleTileBlock;
 import com.creativemd.littletiles.common.utils.LittleTileCutoutInfo;
@@ -475,47 +474,6 @@ public class TileEntityLittleTiles extends TileEntity {
         return new ChunkCoordinates(xCoord, yCoord, zCoord);
     }
 
-    public void combineTiles(LittleStructure structure) {
-        int size = 0;
-        while (size != tiles.size()) {
-            size = tiles.size();
-            int i = 0;
-            while (i < tiles.size()) {
-                if (tiles.get(i).structure != structure) {
-                    i++;
-                    continue;
-                }
-
-                int j = 0;
-
-                while (j < tiles.size()) {
-                    if (tiles.get(j).structure != structure) {
-                        j++;
-                        continue;
-                    }
-
-                    if (i != j && tiles.get(i).boundingBox != null
-                            && tiles.get(j).boundingBox != null
-                            && tiles.get(i).canBeCombined(tiles.get(j))
-                            && tiles.get(j).canBeCombined(tiles.get(i))) {
-                        LittleTileBox box = tiles.get(i).boundingBox.combineBoxes(tiles.get(j).boundingBox);
-                        if (box != null) {
-                            tiles.get(i).boundingBox = box;
-                            tiles.get(i).combineTiles(tiles.get(j));
-                            tiles.get(i).updateCorner();
-                            tiles.remove(j);
-                            if (i > j) i--;
-                            continue;
-                        }
-                    }
-                    j++;
-                }
-                i++;
-            }
-        }
-        update();
-    }
-
     public void combineTiles() {
         int size = 0;
         while (size != tiles.size()) {
@@ -528,8 +486,13 @@ public class TileEntityLittleTiles extends TileEntity {
                             && tiles.get(j).boundingBox != null
                             && tiles.get(i).canBeCombined(tiles.get(j))
                             && tiles.get(j).canBeCombined(tiles.get(i))) {
-                        LittleTileBox box = tiles.get(i).boundingBox.combineBoxes(tiles.get(j).boundingBox);
+                        LittleTileBox box = tiles.get(i).combinedBox(tiles.get(j));
                         if (box != null) {
+                            // The shape both are cut by, or a plain box is filled by, see combinedBox
+                            LittleTile shaped = tiles.get(i).getCutoutInfo() != null ? tiles.get(i) : tiles.get(j);
+                            LittleTileCutoutInfo cutout = shaped.getCutoutInfo();
+                            if (cutout != null)
+                                tiles.get(i).setCutoutInfo(LittleTile.movedTo(cutout, shaped.boundingBox, box));
                             tiles.get(i).boundingBox = box;
                             tiles.get(i).combineTiles(tiles.get(j));
                             tiles.get(i).updateCorner();

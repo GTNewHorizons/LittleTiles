@@ -370,6 +370,8 @@ public class TileEntityLittleTiles extends TileEntity {
         // Item#getMovingObjectPositionFromPlayer
         double eyeHeight = player.worldObj.isRemote ? player.getEyeHeight() - player.getDefaultEyeHeight()
                 : player.getEyeHeight();
+        // Sneaking lowers the client's position by its ySize, which the server doesn't know about
+        if (!player.worldObj.isRemote && player.isSneaking()) eyeHeight -= 0.08;
         return Vec3.createVectorHelper(player.posX, player.posY + eyeHeight, player.posZ);
     }
 

@@ -1,14 +1,22 @@
 package com.creativemd.littletiles.common.placement;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.Block.SoundType;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldSettings.GameType;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.common.util.BlockSnapshot;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
 
 import com.creativemd.littletiles.client.util3d.Mesh3dUtil;
 import com.creativemd.littletiles.client.util3d.Mesh3dUtil.TileCoverage;
@@ -23,6 +31,7 @@ import com.creativemd.littletiles.common.utils.small.LittleTileCoord;
 import com.creativemd.littletiles.utils.PreviewTile;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 public class LittleTilePlacementPlan extends BasePlan {
 
@@ -39,8 +48,8 @@ public class LittleTilePlacementPlan extends BasePlan {
     private int originY;
     private int originZ;
 
-    public void fillPlan(World world, int x, int y, int z, ArrayList<PreviewTile> previews, LittleStructure structure,
-            LittleTilePlaceMode placeMode) {
+    public void fillPlan(World world, EntityPlayer player, int x, int y, int z, ArrayList<PreviewTile> previews,
+            LittleStructure structure, LittleTilePlaceMode placeMode) {
         this.placeMode = placeMode;
         this.originX = x;
         this.originY = y;
@@ -54,10 +63,65 @@ public class LittleTilePlacementPlan extends BasePlan {
         boolean partial = placeMode != LittleTilePlaceMode.NORMAL && structure == null;
         boolean ignoreCollisions = placeMode != LittleTilePlaceMode.NORMAL;
         canApplyPlan = tryFillPlan(world, x, y, z, previews, partial, ignoreCollisions);
+        if (canApplyPlan && player instanceof EntityPlayerMP playerMP) canApplyPlan = isAllowed(world, playerMP);
     }
 
     public boolean canApplyPlan() {
         return canApplyPlan;
+    }
+
+    /**
+     * Whether the player may change every block the plan changes. Blocks which get tiles count as placed, blocks which
+     * only lose some as broken. If not, the blocks are sent again, as the client already placed the tiles on its own.
+     */
+    private boolean isAllowed(World world, EntityPlayerMP player) {
+        Set<ChunkCoordinates> placed = new LinkedHashSet<>();
+        Set<ChunkCoordinates> broken = new LinkedHashSet<>();
+        Set<LittleStructure> structures = new ReferenceOpenHashSet<>();
+        for (PlacementEntry entry : entries) {
+            // Stencil only cuts tiles
+            if (placeMode == LittleTilePlaceMode.STENCIL) broken.add(entry.coord);
+            else placed.add(entry.coord);
+
+            if (placeMode != LittleTilePlaceMode.OVERWRITE && placeMode != LittleTilePlaceMode.STENCIL) continue;
+            TileEntityLittleTiles tileEntity = getTileEntity(world, entry.coord);
+            if (tileEntity == null) continue;
+            // These modes remove the structures they overlap as a whole
+            for (LittleTile tile : tileEntity.getTiles()) {
+                if (!tile.isStructureBlock || structures.contains(tile.structure) || !entry.overlaps(tile)) continue;
+                structures.add(tile.structure);
+                broken.addAll(tile.structure.getTilesSortedPerBlock().getKeys());
+            }
+        }
+        broken.removeAll(placed);
+
+        for (ChunkCoordinates coord : placed) {
+            if (!mayPlace(world, player, coord)) return refuse(world);
+        }
+        for (ChunkCoordinates coord : broken) {
+            if (!mayBreak(world, player, coord)) return refuse(world);
+        }
+        return true;
+    }
+
+    private static boolean mayPlace(World world, EntityPlayerMP player, ChunkCoordinates coord) {
+        if (!world.canMineBlock(player, coord.posX, coord.posY, coord.posZ)) return false;
+        BlockSnapshot snapshot = BlockSnapshot.getBlockSnapshot(world, coord.posX, coord.posY, coord.posZ);
+        return !ForgeEventFactory.onPlayerBlockPlace(player, snapshot, ForgeDirection.UNKNOWN).isCanceled();
+    }
+
+    private static boolean mayBreak(World world, EntityPlayerMP player, ChunkCoordinates coord) {
+        if (!world.canMineBlock(player, coord.posX, coord.posY, coord.posZ)) return false;
+        GameType gameType = player.theItemInWorldManager.getGameType();
+        return !ForgeHooks.onBlockBreakEvent(world, gameType, player, coord.posX, coord.posY, coord.posZ).isCanceled();
+    }
+
+    /** Sends the blocks of the plan again, always false. */
+    private boolean refuse(World world) {
+        for (PlacementEntry entry : entries) {
+            world.markBlockForUpdate(entry.coord.posX, entry.coord.posY, entry.coord.posZ);
+        }
+        return false;
     }
 
     public LittleTilePlacementPlanResult applyPlan(World world, EntityPlayer player, ItemStack stack,

@@ -186,7 +186,7 @@ public class LittleBlockPacket extends CreativeCorePacket {
      *
      * @return false if any block refused, after resending the clicked block to the client
      */
-    public static boolean mayBreakWholeStructure(EntityPlayerMP player, LittleTile tile, int x, int y, int z) {
+    private static boolean mayBreakWholeStructure(EntityPlayerMP player, LittleTile tile, int x, int y, int z) {
         if (!tile.isStructureBlock || !tile.isLoaded()) return true;
         World world = player.worldObj;
         for (ChunkCoordinates coord : tile.structure.getTilesSortedPerBlock().getKeys()) {

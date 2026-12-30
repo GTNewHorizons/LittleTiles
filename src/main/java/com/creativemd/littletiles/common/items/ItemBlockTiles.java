@@ -323,11 +323,8 @@ public class ItemBlockTiles extends ItemBlock
         int z = pos.getPosZ();
 
         LittleTilePlacementPlan plan = new LittleTilePlacementPlan();
-        plan.fillPlan(world, x, y, z, previews, structure, placeMode);
+        plan.fillPlan(world, player, x, y, z, previews, structure, placeMode);
         if (!plan.canApplyPlan()) {
-            return false;
-        }
-        if (!world.isRemote && !plan.isAllowed(world, player)) {
             return false;
         }
 

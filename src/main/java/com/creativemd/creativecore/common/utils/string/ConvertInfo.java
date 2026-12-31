@@ -37,7 +37,8 @@ public class ConvertInfo extends StringConverter {
                 info = loader.getStackInfoFromString((String) objects[1]);
             } else {
                 try {
-                    info = (StackInfo) Class.forName(className).getConstructor().newInstance();
+                    info = Class.forName(className, false, ConvertInfo.class.getClassLoader())
+                            .asSubclass(StackInfo.class).getConstructor().newInstance();
                 } catch (Exception e) {
                     System.out.println("Invalid StackInfo! name=" + className + ". Misses empty constructor");
                 }

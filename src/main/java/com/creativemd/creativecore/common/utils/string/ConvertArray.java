@@ -35,7 +35,7 @@ public class ConvertArray extends StringConverter {
             try {
                 Class classArray = null;
                 try {
-                    classArray = Class.forName(className);
+                    classArray = Class.forName(className, false, ConvertArray.class.getClassLoader());
                 } catch (Exception e) {
                     switch (className) {
                         case "byte":

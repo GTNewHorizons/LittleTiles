@@ -125,7 +125,21 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
             size = new LittleTileSize(sizeX, sizeY, sizeZ);
         } else {
             int align = handler.getGrid();
-            if (handler.isDeformedBoxShape() && LittleDeformedBoxHelper.isEditing()) {
+            if (handler.isTileShape()) {
+                // A copy of the tile looked at, placed at its own box, see PlacementHelper#getTileAnchor
+                LittleTile aimed = PreviewRenderer.getAimedTile();
+                if (aimed == null) {
+                    return null;
+                }
+                size = aimed.boundingBox.getSize();
+                nbt.setBoolean("fromChiselPosX", false);
+                nbt.setBoolean("fromChiselPosY", false);
+                nbt.setBoolean("fromChiselPosZ", false);
+                nbt.setInteger("fromChiselAlign", 1);
+                if (aimed.getCutoutInfo() != null) {
+                    aimed.getCutoutInfo().writeToNBT(nbt);
+                }
+            } else if (handler.isDeformedBoxShape() && LittleDeformedBoxHelper.isEditing()) {
                 // The box is fully described by its corners at this point, so unlike every other shape it needs no
                 // hit to preview - it stays on screen even while the player looks at nothing.
                 size = buildDeformedBoxPreview(nbt);
@@ -298,9 +312,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
 
         int shape = handler.getSelectedShape().ordinal();
         shapePicker.setSelectedIndex(shape);
-        shapePicker.lockTo(
-                LittleTileShapeMode.BOX.ordinal(),
-                () -> handler.getPlaceMode() == LittleTilePlaceMode.ANTI_FILL);
+        shapePicker.allowIf(mode -> handler.getPlaceMode().allows(mode), LittleTileShapeMode.BOX.ordinal());
 
         return shapePicker;
     }
@@ -324,7 +336,7 @@ public class ItemLittleChisel extends Item implements ILittleTile, IGuiHolder<Pl
         placeModePicker.setSelectedIndex(placeMode);
 
         flow.child(placeModePicker);
-        flow.child(placeModeInfoKey.asWidget().marginLeft(WIDGET_MARGIN));
+        flow.child(placeModeInfoKey.asWidget().marginLeft(WIDGET_MARGIN).width(115));
 
         return flow;
     }

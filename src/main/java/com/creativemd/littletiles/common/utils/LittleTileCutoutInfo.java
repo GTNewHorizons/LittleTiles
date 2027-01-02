@@ -230,6 +230,8 @@ public class LittleTileCutoutInfo {
         if (type < 0 || type >= mode.length) return null;
 
         cutoutInfo.type = mode[type];
+        // Only the chisel selects with it, a tile never has it as its shape
+        if (cutoutInfo.type.selectsTiles()) return null;
         cutoutInfo.size.x = nbt.getInteger("cutoutSizeX");
         cutoutInfo.size.y = nbt.getInteger("cutoutSizeY");
         cutoutInfo.size.z = nbt.getInteger("cutoutSizeZ");

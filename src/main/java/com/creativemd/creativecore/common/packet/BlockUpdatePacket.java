@@ -53,6 +53,7 @@ public class BlockUpdatePacket extends CreativeCorePacket {
 
     @Override
     public void executeServer(EntityPlayer player) {
+        if (!player.worldObj.blockExists(x, y, z)) return;
         TileEntity te = player.worldObj.getTileEntity(x, y, z);
         if (te instanceof TileEntityCreative) {
             ((TileEntityCreative) te).receiveUpdatePacket(nbt);
